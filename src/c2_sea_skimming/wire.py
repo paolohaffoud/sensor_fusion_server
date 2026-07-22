@@ -1,0 +1,29 @@
+import json
+import struct
+
+def encode_binary_frame(header, payload):
+    bytes_header = json.dumps(header).encode("utf-8")
+    bytes_length = struct.pack(">I", len(bytes_header))
+    final_binary = bytes_length + bytes_header + payload
+    return final_binary
+
+def decode_binary_frame(data):
+    # Case 1: too short to even hold the 4-byte length prefix.
+    if len(data) < 4:
+        raise ValueError("binary frame shorter than 4-byte header-length prefix")
+
+    n = struct.unpack(">I", data[:4])[0]
+
+    # Case 2: the declared header length runs past the end of the message.
+    end = 4 + n
+    if end > len(data):
+        raise ValueError(f"header length {n} exceeds message size {len(data)}")
+
+    # Case 3: header bytes aren't valid UTF-8 or aren't valid JSON.
+    try:
+        header = json.loads(data[4:end].decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError(f"invalid header JSON: {exc}") from exc
+
+    payload = data[end:]
+    return header, payload
