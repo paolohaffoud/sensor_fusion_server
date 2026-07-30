@@ -1,7 +1,8 @@
 from __future__ import annotations
 import logging
-from dataclasses import dataclass
-from typing import Optional
+from dataclasses import dataclass, field
+from collections import deque
+from typing import Deque, Optional
 
 from .schemas import SensorInfo
 
@@ -17,6 +18,7 @@ class SensorState:
     latest_detection:  Optional[dict]       = None
     latest_status:     Optional[dict]       = None
     latest_alert:      Optional[dict]       = None
+    recent_detections: Deque[dict]          = field(default_factory=lambda: deque(maxlen=1000))
 
 class StateStore:
     def __init__(self):                          # the constructor

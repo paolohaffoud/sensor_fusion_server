@@ -248,7 +248,6 @@ class AlertStore:
         return sorted(self._alerts.values(), key=lambda a: a.alert_timestamp, reverse=True)
 
     def get_image_data(self, rel_path: str) -> Optional[bytes]:
-        """Read the raw bytes of a stored artifact by its relative path."""
         try:
             p = self.storage_dir / rel_path
             if p.exists():
