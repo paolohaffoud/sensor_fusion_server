@@ -20,6 +20,13 @@ class SensorState:
     latest_alert:      Optional[dict]       = None
     recent_detections: Deque[dict]          = field(default_factory=lambda: deque(maxlen=1000))
 
+    def record_detection(self, detection_msg: dict) -> None:
+        """Store a detection as the latest AND append to the rolling history
+        buffer (bounded window for future server-side tracking)."""
+        self.latest_detection = detection_msg
+        self.recent_detections.append(detection_msg)
+
+
 class StateStore:
     def __init__(self):                          # the constructor
         self._sources: dict[str, SensorState] = {}   # instance data lives on self

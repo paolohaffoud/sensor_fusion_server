@@ -30,7 +30,7 @@ def test_drop_oldest_keeps_newest():
     items, dropped = asyncio.run(scenario())
     assert len(items) == 8                    # capped at queue_max
     assert items[0] == "msg12"                # oldest kept is msg12
-    assert items[-1] == "msg19"              # newest is msg19
+    assert items[-1] == "msg19"               # newest is msg19
     assert dropped == 12                      # 20 sent, 8 kept, 12 dropped
 
 
