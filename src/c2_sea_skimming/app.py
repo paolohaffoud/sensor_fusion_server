@@ -1,4 +1,6 @@
 from fastapi import FastAPI
+from pathlib import Path
+from fastapi.staticfiles import StaticFiles
 
 from .config import Settings
 from .hub import Hub
@@ -23,4 +25,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def healthz():
         return {"status": "ok", "viewers": app.state.hub.viewer_count}
 
+    web_dir = Path(__file__).parent / "web"
+    app.mount("/", StaticFiles(directory=web_dir, html=True), name="web")
+    
     return app

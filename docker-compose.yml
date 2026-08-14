@@ -1,0 +1,16 @@
+services:
+  c2:
+    build: .
+    image: c2-sea-skimming
+    ports:
+      - "8080:8080"
+    environment:
+      # Config read by config.py's Settings.from_env(). Override as needed.
+      C2_HOST: "0.0.0.0"
+      C2_PORT: "8080"
+      C2_VIEWER_QUEUE_MAX: "8"
+      C2_ALERTS_DIR: "/data/alerts"
+    volumes:
+      # Persist alert data on the host so it survives container restarts.
+      - ./docker-data:/data
+    restart: unless-stopped
