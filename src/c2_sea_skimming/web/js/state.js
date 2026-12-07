@@ -23,11 +23,11 @@ export class ViewerState {
 
     updateDetections(sourceId, msg) {
         const src = this.getSource(sourceId);
-        src.latestDetections = { msg };
+        src.latestDetections = msg;
     }
 
     updateStatus(sourceId, msg) {
         const src = this.getSource(sourceId);
-        src.latestStatus = { msg };
+        src.latestStatus = msg;
     }
 }

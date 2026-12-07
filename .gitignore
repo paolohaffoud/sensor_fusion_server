@@ -7,3 +7,4 @@ recordings/
 captures/
 *.egg-info/
 .DS_Store
+docker-data/

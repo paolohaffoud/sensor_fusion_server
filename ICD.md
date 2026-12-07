@@ -1,0 +1,155 @@
+# Sensor Integration ICD — C2 Sea Skimming
+
+**Interface Control Document — sensor edge unit ↔ C2 server**
+Status: v0 (draft). Audience: integrator building a sensor's edge processing.
+Companion: this document references `PROTOCOL.md` (the wire/message spec) for
+all byte-level detail and does not duplicate it.
+
+> Writing convention for this draft: facts and obligations are stated
+> completely; *explanations* may be terse or deferred (marked
+> `[elaborate later]`). Extending this to a self-contained third-party guide
+> means adding explanation around facts that are already here — never
+> restructuring.
+
+---
+
+## 1. Conceptual model — a sensor's role in the system
+
+*What a sensor IS to this system, and why the interface looks the way it does.*
+
+- The server is **sensor-agnostic**: it ingests a common message contract, not
+  raw sensor output. Any sensor that speaks the contract participates.
+- A sensor does **edge processing** and transmits **candidates** (per-frame
+  detections) plus a **preview image** and **status** — NOT raw sensor data.
+  [elaborate later: bandwidth (~30 Mbps link) forbids raw; detection must run
+  at the edge; the server does not see full-rate raw frames.]
+- Each sensor is an independent **source**, identified by a `source_id`. The
+  server keys all state by source. [elaborate later: multi-sensor + fusion.]
+- The server currently **receives, stores, and displays** candidates. It does
+  NOT yet do server-side tracking, fusion, or alerting — those are deferred.
+  A sensor MUST NOT assume the server tracks or fuses. [reserved: §7 / future.]
+
+## 2. Edge-side responsibilities — what the sensor MUST produce
+
+*The division of labour: what the sensor is obligated to do before it can emit
+a valid message.*
+
+The edge unit is responsible for:
+- Detection/perception on the sensor stream → per-frame **candidates**.
+- Bounding boxes in the **original captured frame's pixel coordinate space**
+  (`orig_size`), origin top-left. [elaborate later: why — downstream scaling.]
+- A preview image per frame (encoded, e.g. JPEG), sized `sent_size`, for human
+  display only — NOT a scientific data product.
+- Timestamping at **capture time**, not transmit time. [elaborate later:
+  latency + cross-sensor fusion depend on this.]
+- Declaring its own identity and optics on connect (see §3, §4 `hello`).
+- Assigning a `track_id` to detections IS OPTIONAL — a per-frame candidate id
+  hint at most; the server does not depend on it. [reserved: server-side
+  tracking, future.]
+
+## 3. Connection lifecycle — how a sensor joins and behaves
+
+*The temporal contract: the sequence, not just the formats.*
+
+1. Connect: WebSocket to `/ingest` (see `PROTOCOL.md` §2 for endpoint/auth).
+2. First message: `hello` — declares `source_id`, processor name, and
+   `sensor` info (kind, optics). SHOULD be sent before any data.
+3. Steady state: stream `frame` (binary), `detection` (text), `status` (text)
+   messages as data is produced.
+4. Malformed messages are logged and dropped by the server; the connection is
+   NOT closed. A dropped message = lost data.
+5. Reconnection: on disconnect, reconnect and re-send `hello`. [elaborate
+   later: registration is re-established by hello.]
+6. Text vs binary framing: messages with an image/binary payload go as binary
+   frames (§3 of PROTOCOL.md); pure-metadata messages go as text. See §4.
+
+## 4. Message reference (by reference to PROTOCOL.md)
+
+*Which messages the sensor sends, and when. Byte/field detail lives in
+PROTOCOL.md — do not duplicate it here.*
+
+Messages conform to **PROTOCOL.md v1**. Sensor-relevant messages:
+
+| Message     | Frame type | When                          | PROTOCOL.md |
+|-------------|-----------|-------------------------------|-------------|
+| `hello`     | text      | once, on connect              | §5.1        |
+| `frame`     | binary    | per captured frame (preview)  | §5.2        |
+| `detection` | text      | per frame with candidates     | §5.3        |
+| `status`    | text      | periodically (health/pose)    | §5.4        |
+| `alert`     | binary    | (legacy; server ignores now)  | §5.5        |
+
+- Every message carries the common envelope (`type`, `source_id`, `ts`) —
+  PROTOCOL.md §4.
+- `source_id` may be omitted → server treats as `"default"` (single-sensor).
+- Legacy field names (`id`→`track_id`, `class`→`cls`) are accepted —
+  PROTOCOL.md §7.
+
+## 5. Obligations and constraints — the "MUST" and "MUST NOT"
+
+*The non-obvious requirements. Violating these produces a sensor that appears
+to work but corrupts downstream processing (silent failures).*
+
+- **Coordinate space:** detection bboxes MUST be in `orig_size` pixel space;
+  `frame`/`detection` MUST report `orig_size` / `frame_size` truthfully.
+  [elaborate later: a wrong size silently mis-scales every box + projection.]
+- **Timestamps:** `ts` MUST be capture time, Unix seconds (float). [elaborate
+  later: fusion time-alignment; clocks synced externally — NTP/PTP/GPS.]
+- **Bandwidth:** total link budget ~30 Mbps. Send encoded previews, not raw.
+  [reserved: two-stream design — preview + sparse raw crops — PROTOCOL.md §8.]
+- **`source_id`:** stable and unique per physical sensor for the sensor's
+  lifetime; do NOT reuse one id for two sensors.
+- **`track_id` scope:** only unique WITHIN a source; the server keys tracks by
+  `(source_id, track_id)`. Sensors MUST NOT coordinate track_ids across
+  sensors. [reserved: cross-source association is the server's job — future.]
+- **Payload honesty:** `payload_kind` MUST describe the payload truthfully
+  (`jpeg_preview` now; `raw_u16` reserved).
+
+## 6. What the sensor can expect FROM the server
+
+*The reverse direction of the contract — managing assumptions.*
+
+- The server accepts the ingest connection (auth per PROTOCOL.md §2; currently
+  a deferred stub — allows all).
+- The server validates, stores latest-per-source state, buffers recent
+  candidates, and broadcasts messages to viewers.
+- The server currently sends **nothing back** to sensors over `/ingest`.
+- The server does NOT (yet) return tracks, fused tracks, or alerts to sensors.
+  [reserved: future — no return channel is defined.]
+
+## 7. Conformance — worked example + checklist
+
+*What turns this spec into something an integrator can verify.*
+
+### Minimal valid sensor session
+[elaborate later: a concrete step-by-step — connect → hello → N×(frame +
+detection) → periodic status → disconnect — with example message payloads
+drawn from PROTOCOL.md.]
+
+### Integration checklist
+- [ ] Connects to `/ingest` over WebSocket
+- [ ] Sends `hello` first, with `source_id` + `sensor` optics
+- [ ] bboxes in `orig_size` coordinate space, origin top-left
+- [ ] `orig_size` / `sent_size` / `frame_size` reported truthfully
+- [ ] `ts` = capture time, Unix seconds, clock synced externally
+- [ ] preview encoded (JPEG), `payload_kind` truthful
+- [ ] frames sent as binary frames, detection/status/hello as text
+- [ ] stable unique `source_id`; `track_id` (if sent) unique within source
+- [ ] tolerates dropped malformed messages; reconnects + re-hellos
+- [ ] does not assume any server→sensor return data
+
+---
+
+## Appendix: per-sensor annex template (fill one per real sensor)
+
+*The ICD above is sensor-INDEPENDENT. Each concrete sensor gets a short annex
+instantiating it. Not filled in now — this is the template.*
+
+- **Sensor name / kind:** (e.g. IR camera, radar)
+- **`source_id`:** the stable id this sensor uses
+- **`sensor` info sent in hello:** kind, hardware_model, frame_width_px,
+  frame_height_px, hfov_deg, vfov_deg
+- **Native resolution / `orig_size`:**
+- **Preview encoding / typical `sent_size`:**
+- **Detection classes it emits (`cls` vocabulary):**
+- **Status fields it populates:**
+- **Known quirks / deviations:**
