@@ -1,7 +1,7 @@
 services:
   c2:
     build: .
-    image: c2-sea-skimming
+    image: sensor-fusion-server
     ports:
       - "8080:8080"
     environment:

@@ -1,4 +1,4 @@
-# C2 Sea-Skimming Protocol v1
+# Sensor Fusion Server Protocol v1
 
 ## 1. Overview
 

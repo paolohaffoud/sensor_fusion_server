@@ -1,4 +1,4 @@
-from c2_sea_skimming.alert_store import AlertStore, DetectionFrame
+from sensor_fusion_server.alert_store import AlertStore, DetectionFrame
 
 
 def test_artifacts_round_trip(tmp_path):

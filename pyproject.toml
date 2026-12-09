@@ -3,7 +3,7 @@ requires = ["setuptools>=68", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "c2_sea_skimming"
+name = "sensor_fusion_server"
 version = "0.1.0"
 description = "UAV-detection C2 server: multi-sensor ingest, world-coordinate projection, alerting, and live web UI."
 requires-python = ">=3.10"
@@ -29,4 +29,4 @@ include-package-data = true
 where = ["src"]
 
 [tool.setuptools.package-data]
-c2_sea_skimming = ["web/**/*"]
+sensor_fusion_server = ["web/**/*"]

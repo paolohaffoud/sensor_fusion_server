@@ -1,4 +1,4 @@
-# Sensor Integration ICD — C2 Sea Skimming
+# Sensor Integration ICD — Sensor Fusion Server
 
 **Interface Control Document — sensor edge unit ↔ C2 server**
 Status: v0 (draft). Audience: integrator building a sensor's edge processing.

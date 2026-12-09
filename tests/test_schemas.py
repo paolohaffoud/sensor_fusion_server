@@ -1,4 +1,4 @@
-from c2_sea_skimming.schemas import Detection
+from sensor_fusion_server.schemas import Detection
 
 
 def test_track_id_is_optional():

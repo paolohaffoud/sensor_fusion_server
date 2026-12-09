@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from c2_sea_skimming.wire import encode_binary_frame, decode_binary_frame
+from sensor_fusion_server.wire import encode_binary_frame, decode_binary_frame
 
 def test_round_trip():
     header = {"type": "frame", "frame_id": 42, "ts": 1.5,

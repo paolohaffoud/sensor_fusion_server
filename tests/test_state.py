@@ -1,5 +1,5 @@
-from c2_sea_skimming.state import StateStore
-from c2_sea_skimming.schemas import SensorInfo
+from sensor_fusion_server.state import StateStore
+from sensor_fusion_server.schemas import SensorInfo
 import logging
 
 def test_register_creates_state():

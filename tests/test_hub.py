@@ -8,8 +8,8 @@ test functions themselves stay ordinary synchronous pytest functions.
 
 import asyncio
 
-from c2_sea_skimming.hub import Hub
-from c2_sea_skimming.state import StateStore
+from sensor_fusion_server.hub import Hub
+from sensor_fusion_server.state import StateStore
 
 
 def test_drop_oldest_keeps_newest():

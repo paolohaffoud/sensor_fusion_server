@@ -1,6 +1,6 @@
 # sensor_fusion_server
 
-UAV-detection command-and-control server (Python package `c2_sea_skimming`).
+UAV-detection command-and-control server.
 Sensors push frames, detections and status over a WebSocket; the server keeps
 per-sensor state and streams it to a live web viewer.
 
@@ -10,7 +10,7 @@ Authentication, world projection, tracking/fusion and alerting are stubs.
 ## Run
 
     pip install -e ".[dev]"
-    python -m c2_sea_skimming     # viewer at http://localhost:8080
+    python -m sensor_fusion_server     # viewer at http://localhost:8080
     pytest
 
 Or `docker compose up --build`. Add `?source=<id>` to the viewer address to

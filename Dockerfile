@@ -38,5 +38,5 @@ USER appuser
 # Document the port the server listens on.
 EXPOSE 8080
 
-# How the container starts: run your package, same as `python -m c2_sea_skimming`.
-CMD ["python", "-m", "c2_sea_skimming"]
+# How the container starts: run your package, same as `python -m sensor_fusion_server`.
+CMD ["python", "-m", "sensor_fusion_server"]
