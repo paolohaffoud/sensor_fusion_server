@@ -1,6 +1,25 @@
-# c2_sea_skimming
+# sensor_fusion_server
 
-UAV-detection command-and-control server. Rebuild of `python_c2_server` —
-see `REBUILD_PLAN.md` in the original project for the blueprint.
+UAV-detection command-and-control server (Python package `c2_sea_skimming`).
+Sensors push frames, detections and status over a WebSocket; the server keeps
+per-sensor state and streams it to a live web viewer.
 
-Status: Phase 1 (contract layer) in progress.
+Status: ingest, per-sensor state, the viewer and Docker packaging work.
+Authentication, world projection, tracking/fusion and alerting are stubs.
+
+## Run
+
+    pip install -e ".[dev]"
+    python -m c2_sea_skimming     # viewer at http://localhost:8080
+    pytest
+
+Or `docker compose up --build`. Add `?source=<id>` to the viewer address to
+pick a sensor.
+
+Settings (environment): `C2_HOST`, `C2_PORT`, `C2_VIEWER_QUEUE_MAX`, `C2_ALERTS_DIR`.
+
+## Documents
+
+- `PROTOCOL.md` — wire format and messages
+- `ICD.md` — what a sensor must do to connect
+- `REBUILD_PLAN.md` — design and phase plan; `PHASE*_COMPLETE.md` — notes per phase
