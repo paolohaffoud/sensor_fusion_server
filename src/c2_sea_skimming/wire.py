@@ -25,5 +25,9 @@ def decode_binary_frame(data):
     except (UnicodeDecodeError, json.JSONDecodeError) as exc:
         raise ValueError(f"invalid header JSON: {exc}") from exc
 
+    # Case 4: valid JSON, but not an object.
+    if not isinstance(header, dict):
+        raise ValueError("header is not a JSON object")
+
     payload = data[end:]
     return header, payload

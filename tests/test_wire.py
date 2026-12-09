@@ -36,3 +36,10 @@ def test_invalid_header_json():
     data = struct.pack(">I", len(bad_json)) + bad_json + b"payload"
     with pytest.raises(ValueError):
         decode_binary_frame(data)
+
+
+def test_header_not_an_object():
+    import struct
+    data = struct.pack(">I", 3) + b"[1]" + b"payload"
+    with pytest.raises(ValueError):
+        decode_binary_frame(data)
