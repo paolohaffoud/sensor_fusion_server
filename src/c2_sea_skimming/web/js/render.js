@@ -67,7 +67,7 @@ export class Renderer {
             const scaledW = w*scaleX;
             const scaledH = h*scaleY;
             ctx.strokeRect(scaledX, scaledY, scaledW, scaledH)
-            ctx.fillText(d.track_id, scaledX, scaledY - 4);
+            ctx.fillText(d.track_id ?? d.id ?? "", scaledX, scaledY - 4);
         }
     }
 }
