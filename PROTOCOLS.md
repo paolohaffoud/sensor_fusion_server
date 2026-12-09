@@ -248,8 +248,9 @@ the frame's `orig_size`).
 **`detections`** — array of detection objects, **required**.
 May be empty. Each object contains:
 
-- **`track_id`** — string, **required**. Identity of the tracked object,
-  stable across frames. *(Legacy senders may use `id`; see §7.)*
+- **`track_id`** — string, optional. Edge-supplied identity hint, stable
+  across frames if sent; the server does not depend on it.
+  *(Legacy senders may use `id`; see §7.)*
 - **`bbox`** — `[x, y, width, height]`, four numbers, **required**.
   Pixel coordinates in the `frame_size` space; origin top-left.
 - **`score`** — number in `[0.0, 1.0]`, optional. Detection confidence.

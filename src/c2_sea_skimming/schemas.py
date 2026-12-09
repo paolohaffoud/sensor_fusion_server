@@ -14,7 +14,7 @@ class FrameHeader(BaseModel):
 
 class Detection(BaseModel):
     model_config = ConfigDict(extra="ignore", populate_by_name=True)
-    track_id: str                               = Field(alias="id")
+    track_id: Optional[str]                     = Field(default=None, alias="id")
     cls:      Optional[str]                     = Field(default=None, alias="class")
     bbox:     Tuple[float, float, float, float]
     score:    Optional[float]                   = Field(default=None, ge=0.0, le=1.0)
