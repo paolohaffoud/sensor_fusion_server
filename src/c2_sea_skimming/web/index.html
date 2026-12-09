@@ -33,13 +33,17 @@
                       + location.host + "/stream";
         const connection = new Connection(wsUrl);
 
+        // which source to show: ?source=<id>, else the first one seen
+        let shown = new URLSearchParams(location.search).get("source");
+
         // --- wire the layers together ---
 
         // a frame: update state AND hand the JPEG bytes to the renderer to decode
         connection.on("frame", ({ header, payload }) => {
             const sourceId = header.source_id ?? "default";
+            shown ??= sourceId;
             state.updateFrame(sourceId, header, payload);
-            renderer.setFrame(payload);
+            if (sourceId === shown) renderer.setFrame(payload);
         });
 
         connection.on("detection", (msg) => {
@@ -55,10 +59,9 @@
         });
 
         // --- draw loop: paint current state at the browser's refresh rate ---
-        // For now, draw a single source ("default"). Multi-source view comes later.
+        // For now, draw a single source. Multi-source view comes later.
         function drawLoop() {
-            const src = state.getSource("default");
-            renderer.draw(src);
+            if (shown) renderer.draw(state.getSource(shown));
             requestAnimationFrame(drawLoop);   // schedule the next frame
         }
 
