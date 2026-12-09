@@ -12,37 +12,10 @@ Edge units connect to the server over a WebSocket.
 (default port 8080; use `wss://` when the server is behind a TLS-terminating
 proxy or tunnel)
 
-**Authentication:** every connection must present a shared token, by either
-- a query parameter: `/ingest?token=<TOKEN>`, or
-- an HTTP header: `Authorization: Bearer <TOKEN>`
-
-The query parameter is checked first. The token is configured server-side via
-the `C2_INGEST_TOKEN` environment variable.
-
-**Connection rejection.** The server accepts the WebSocket, then closes it
-with an application close code:
-
-
-|
- Code 
-|
- Reason 
-|
-|
-------
-|
---------
-|
-|
- 4401 
-|
- invalid ingest token 
-|
-|
- 4409 
-|
- another processor is already connected (v1 only — see §6) 
-|
+**Authentication:** not enforced yet — the server accepts every connection
+(`auth.py` is a stub). The intended scheme: a shared token sent as
+`/ingest?token=<TOKEN>` or `Authorization: Bearer <TOKEN>`, with close code
+4401 on failure.
 
 **Message framing.** Two kinds of WebSocket message are used:
 
@@ -372,9 +345,9 @@ A sensor should send a `hello` (§5.1) on connect, declaring its `source_id` and
 
 ### Connection model
 
-**v1 (current):** the server accepts exactly one concurrent ingest connection; a second is rejected with close code 4409.
-
-**v2 (in progress):** the server accepts multiple concurrent ingest connections, each identified by its `source_id`. Two connections presenting the same `source_id` is a configuration error; behaviour is undefined and should be avoided.
+The server accepts multiple concurrent ingest connections, each identified by
+its `source_id`. Two connections presenting the same `source_id` is a
+configuration error; behaviour is undefined and should be avoided.
 
 ---
 
