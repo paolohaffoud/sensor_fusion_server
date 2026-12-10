@@ -58,6 +58,11 @@
             console.log("source connected:", msg.source_id ?? "default", msg.processor);
         });
 
+        // sent once per source when we connect: how long it had been silent
+        connection.on("last_seen", (msg) => {
+            state.getSource(msg.source_id).lastSeen = performance.now() - msg.age_s * 1000;
+        });
+
         // --- draw loop: paint current state at the browser's refresh rate ---
         // For now, draw a single source. Multi-source view comes later.
         function drawLoop() {

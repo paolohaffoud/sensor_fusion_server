@@ -39,3 +39,12 @@ def test_get_or_create_warns_once(caplog):
         again = store.get_or_create("mystery")
     assert again is state                # same object, not a new one
     assert "unregistered source" not in caplog.text  # silent this time
+
+def test_each_message_refreshes_last_seen():
+    store = StateStore()
+    src = store.register("cam")
+    for touch in (store.register, store.get_or_create):
+        src.last_seen -= 10                  # pretend 10 s of silence
+        assert src.silent_s >= 10
+        touch("cam")
+        assert src.silent_s < 1

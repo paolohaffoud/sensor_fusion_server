@@ -96,7 +96,8 @@ class Hub:
 
     async def _send_snapshot(self, viewer: Viewer) -> None:
         """Queue current state for a freshly connected viewer: for each known
-        source, its latest status, frame, and detection (whatever exists)."""
+        source, its latest status, frame, and detection (whatever exists),
+        then how long it has been silent."""
         for src in self._state.all_sources():
             if src.latest_status is not None:
                 viewer.queue.put_nowait(json.dumps(src.latest_status))
@@ -104,6 +105,8 @@ class Hub:
                 viewer.queue.put_nowait(src.latest_frame)
             if src.latest_detection is not None:
                 viewer.queue.put_nowait(json.dumps(src.latest_detection))
+            viewer.queue.put_nowait(json.dumps(
+                {"type": "last_seen", "source_id": src.source_id, "age_s": src.silent_s}))
 
     # ----- metrics ---------------------------------------------------------
 

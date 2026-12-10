@@ -1,5 +1,6 @@
 from __future__ import annotations
 import logging
+import time
 from dataclasses import dataclass, field
 from collections import deque
 from typing import Deque, Optional
@@ -17,6 +18,12 @@ class SensorState:
     latest_detection:  Optional[dict]       = None
     latest_status:     Optional[dict]       = None
     recent_detections: Deque[dict]          = field(default_factory=lambda: deque(maxlen=1000))
+    last_seen:         float                = field(default_factory=time.monotonic)  # server clock
+
+    @property
+    def silent_s(self) -> float:
+        """Seconds since this source last sent a valid message."""
+        return time.monotonic() - self.last_seen
 
     def record_detection(self, detection_msg: dict) -> None:
         """Store a detection as the latest AND append to the rolling history
@@ -40,13 +47,15 @@ class StateStore:
             log.warning("data from unregistered source %r; auto-creating "
                                 "(no hello seen)", source_id)
             self._sources[source_id] = SensorState(source_id=source_id)
- 
-        return self._sources[source_id]
+        src = self._sources[source_id]
+        src.last_seen = time.monotonic()
+        return src
 
     def register(self, source_id: str, info: Optional[SensorInfo] = None) -> SensorState:
         if source_id not in self._sources:
             self._sources[source_id] = SensorState(source_id=source_id)
         state = self._sources[source_id]
+        state.last_seen = time.monotonic()
         if info is not None:
             state.info = info
         return state

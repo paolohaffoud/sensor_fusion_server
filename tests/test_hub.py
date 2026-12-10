@@ -7,6 +7,7 @@ test functions themselves stay ordinary synchronous pytest functions.
 """
 
 import asyncio
+import json
 
 from sensor_fusion_server.hub import Hub
 from sensor_fusion_server.state import StateStore
@@ -70,11 +71,23 @@ def test_new_viewer_gets_state_snapshot():
         return snap
 
     snap = asyncio.run(scenario())
-    assert len(snap) == 3
+    assert len(snap) == 4                 # the three, then last_seen
     # the frame stays raw bytes; status and detection are JSON strings
     assert any(isinstance(m, (bytes, bytearray)) for m in snap)
     assert any(isinstance(m, str) and "status" in m for m in snap)
     assert any(isinstance(m, str) and "detection" in m for m in snap)
+
+
+def test_snapshot_tells_how_long_a_source_was_silent():
+    async def scenario():
+        state = StateStore()
+        state.register("cam").last_seen -= 10        # silent for 10 s
+        viewer = await Hub(state).add_viewer()
+        return json.loads(viewer.queue.get_nowait())
+
+    msg = asyncio.run(scenario())
+    assert (msg["type"], msg["source_id"]) == ("last_seen", "cam")
+    assert 10 <= msg["age_s"] < 11
 
 
 def test_empty_snapshot_when_no_sources():

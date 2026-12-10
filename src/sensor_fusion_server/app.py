@@ -23,7 +23,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.get("/healthz")
     async def healthz():
-        return {"status": "ok", "viewers": app.state.hub.viewer_count}
+        # sources: seconds since each one last sent a valid message
+        return {"status": "ok", "viewers": app.state.hub.viewer_count,
+                "sources": {s.source_id: round(s.silent_s, 1) for s in store.all_sources()}}
 
     web_dir = Path(__file__).parent / "web"
     app.mount("/", StaticFiles(directory=web_dir, html=True), name="web")
