@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -22,22 +23,32 @@ async def stream_ws(ws: WebSocket) -> None:
     log.info("stream: viewer %d connected (%s)", viewer.id, ws.client)
 
     n_binary = n_text = 0
+
+    async def send_loop() -> None:
+        nonlocal n_binary, n_text
+        try:
+            while True:
+                message = await viewer.queue.get()
+                if isinstance(message, (bytes, bytearray)):
+                    n_binary += 1
+                    await ws.send_bytes(bytes(message))
+                else:
+                    n_text += 1
+                    await ws.send_text(message)
+        except WebSocketDisconnect:
+            pass
+        except Exception as exc:  # pragma: no cover — defensive
+            log.exception("stream: viewer %d error: %s", viewer.id, exc)
+
+    sender = asyncio.create_task(send_loop())
     try:
-        while True:
-            message = await viewer.queue.get()
-            if isinstance(message, (bytes, bytearray)):
-                n_binary += 1
-                await ws.send_bytes(bytes(message))
-            else:
-                n_text += 1
-                await ws.send_text(message)
-    except WebSocketDisconnect:
-        pass
-    except Exception as exc:  # pragma: no cover — defensive
-        log.exception("stream: viewer %d error: %s", viewer.id, exc)
+        # viewers send nothing; receive() returns only to report the disconnect
+        while (await ws.receive())["type"] != "websocket.disconnect":
+            pass
     finally:
+        sender.cancel()
         hub.remove_viewer(viewer)
         log.info("stream: viewer %d disconnected (%s) — %d binary, %d text",
-                 viewer.id, n_binary, n_text)
+                 viewer.id, ws.client, n_binary, n_text)
 
 
