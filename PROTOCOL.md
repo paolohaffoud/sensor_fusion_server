@@ -273,6 +273,9 @@ Example:
 
 ### 5.5 `alert`
 
+> **Legacy.** The server logs and ignores this message. Alerting is planned as
+> a server stage on fused tracks; this section records the previous system's format.
+
 A track has met the alert criteria. Sent as a **binary** WebSocket frame using the §3 framing, with imagery in the payload.
 
 **`track_id`** — string, **required**. The track that triggered the alert.

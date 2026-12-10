@@ -11,13 +11,11 @@ log = logging.getLogger(__name__)
 @dataclass
 class SensorState:
     source_id:         str
-    connected:         bool                 = False
     info:              Optional[SensorInfo] = None
     latest_frame:      Optional[bytes]      = None
     latest_frame_meta: Optional[dict]       = None
     latest_detection:  Optional[dict]       = None
     latest_status:     Optional[dict]       = None
-    latest_alert:      Optional[dict]       = None
     recent_detections: Deque[dict]          = field(default_factory=lambda: deque(maxlen=1000))
 
     def record_detection(self, detection_msg: dict) -> None:
