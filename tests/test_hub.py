@@ -90,6 +90,18 @@ def test_snapshot_tells_how_long_a_source_was_silent():
     assert 10 <= msg["age_s"] < 11
 
 
+def test_snapshot_sends_the_freshest_source_first():
+    async def scenario():
+        state = StateStore()
+        old, new = state.register("old"), state.register("new")
+        old.latest_frame, new.latest_frame = b"OLD", b"NEW"
+        old.last_seen -= 10                          # silent for 10 s
+        viewer = await Hub(state).add_viewer()
+        return viewer.queue.get_nowait()
+
+    assert asyncio.run(scenario()) == b"NEW"
+
+
 def test_empty_snapshot_when_no_sources():
     """A viewer connecting before any source exists gets an empty queue."""
     async def scenario():

@@ -98,7 +98,8 @@ class Hub:
         """Queue current state for a freshly connected viewer: for each known
         source, its latest status, frame, and detection (whatever exists),
         then how long it has been silent."""
-        for src in self._state.all_sources():
+        # freshest first: a viewer shows the first source it hears from
+        for src in sorted(self._state.all_sources(), key=lambda s: s.silent_s):
             if src.latest_status is not None:
                 viewer.queue.put_nowait(json.dumps(src.latest_status))
             if src.latest_frame is not None:
