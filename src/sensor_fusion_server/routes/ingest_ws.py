@@ -144,12 +144,15 @@ async def ingest_ws(ws: WebSocket) -> None:
             if message.get("type") == "websocket.disconnect":
                 break
 
-            if message.get("bytes") is not None:
-                n_binary += 1
-                handle_binary(state, hub, message["bytes"])
-            elif message.get("text") is not None:
-                n_text += 1
-                handle_text(state, hub, message["text"])
+            try:
+                if message.get("bytes") is not None:
+                    n_binary += 1
+                    handle_binary(state, hub, message["bytes"])
+                elif message.get("text") is not None:
+                    n_text += 1
+                    handle_text(state, hub, message["text"])
+            except Exception as exc:
+                log.exception("ingest: message dropped: %s", exc)
 
     except WebSocketDisconnect:
         pass
