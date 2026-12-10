@@ -8,9 +8,8 @@ WORKDIR /build
 RUN python -m venv /opt/venv
 ENV PATH="/opt/venv/bin:$PATH"
 
-# Copy only the dependency definition first, so Docker caches the (slow)
-# dependency install and only re-runs it when pyproject.toml changes —
-# not on every code edit.
+# Copy the project definition and the source, then install both.
+# Any change to either re-runs the install, dependencies included.
 COPY pyproject.toml ./
 COPY src/ ./src/
 
