@@ -1,5 +1,7 @@
 // render.js — LAYER 3: draw current state onto a canvas. Deliberately minimal.
 
+const STALE_S = 3;   // seconds of silence before the NO DATA banner
+
 export class Renderer {
     constructor(canvas, statusEl) {
         this.canvas = canvas;
@@ -45,6 +47,16 @@ export class Renderer {
         const st = sourceState.latestStatus;
         if (st && this.statusEl) {
             this.statusEl.textContent = JSON.stringify(st);
+        }
+
+        // 4. warn when the source has gone quiet
+        const quiet = (performance.now() - sourceState.lastSeen) / 1000;
+        if (quiet > STALE_S) {
+            ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
+            ctx.fillRect(0, 0, width, height);
+            ctx.fillStyle = "orange";
+            ctx.font = "24px sans-serif";
+            ctx.fillText(`NO DATA — ${Math.round(quiet)} s`, 16, 36);
         }
     }
 
