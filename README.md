@@ -23,6 +23,7 @@ Settings (environment): `C2_HOST`, `C2_PORT`, `C2_VIEWER_QUEUE_MAX`, `C2_ALERTS_
 - `PROTOCOL.md` — wire format and messages
 - `ICD.md` — what a sensor must do to connect
 - `REBUILD_PLAN.md` — design and phase plan; `PHASE*_COMPLETE.md` — notes per phase
+- `BACKLOG.md` — open work
 
 ## Licence
 
