@@ -13,9 +13,15 @@ class FakeSocket:
         self.app = SimpleNamespace(state=SimpleNamespace(hub=hub))
         self.client = "test"
         self.closed = asyncio.Event()
+        self.sent = []
 
     async def accept(self):
         pass
+
+    async def send(self, message):
+        self.sent.append(message)
+
+    send_bytes = send_text = send
 
     async def receive(self):
         await self.closed.wait()
@@ -34,3 +40,28 @@ def test_closed_viewer_is_forgotten():
         return hub.viewer_count
 
     assert asyncio.run(scenario()) == 0
+
+
+def test_snapshot_survives_early_live_messages():
+    async def scenario():
+        state = StateStore()
+        for name in ("a", "b"):
+            src = state.register(name)
+            src.latest_status = {"type": "status"}
+            src.latest_frame = b"FRAME"
+            src.latest_detection = {"type": "detection"}
+        hub = Hub(state)                       # queue of 8 = the snapshot's size
+        ws = FakeSocket(hub)
+        task = asyncio.create_task(stream_ws(ws))
+        await asyncio.sleep(0)
+        assert ws.sent == []                   # viewer added, nothing sent yet
+        for i in range(3):
+            hub.broadcast(f"live{i}")
+        await asyncio.sleep(0.01)              # let the sender drain
+        ws.closed.set()
+        await task
+        return ws.sent
+
+    sent = asyncio.run(scenario())
+    assert len(sent) == 11                     # 8 snapshot, then 3 live
+    assert sent[8:] == ["live0", "live1", "live2"]

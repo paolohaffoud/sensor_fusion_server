@@ -64,11 +64,7 @@ def test_new_viewer_gets_state_snapshot():
 
         hub = Hub(state, queue_max=8)
         viewer = await hub.add_viewer()
-
-        snap = []
-        while not viewer.queue.empty():
-            snap.append(viewer.queue.get_nowait())
-        return snap
+        return viewer.snapshot
 
     snap = asyncio.run(scenario())
     assert len(snap) == 4                 # the three, then last_seen
@@ -83,7 +79,7 @@ def test_snapshot_tells_how_long_a_source_was_silent():
         state = StateStore()
         state.register("cam").last_seen -= 10        # silent for 10 s
         viewer = await Hub(state).add_viewer()
-        return json.loads(viewer.queue.get_nowait())
+        return json.loads(viewer.snapshot[0])
 
     msg = asyncio.run(scenario())
     assert (msg["type"], msg["source_id"]) == ("last_seen", "cam")
@@ -97,19 +93,19 @@ def test_snapshot_sends_the_freshest_source_first():
         old.latest_frame, new.latest_frame = b"OLD", b"NEW"
         old.last_seen -= 10                          # silent for 10 s
         viewer = await Hub(state).add_viewer()
-        return viewer.queue.get_nowait()
+        return viewer.snapshot[0]
 
     assert asyncio.run(scenario()) == b"NEW"
 
 
 def test_empty_snapshot_when_no_sources():
-    """A viewer connecting before any source exists gets an empty queue."""
+    """A viewer connecting before any source exists gets an empty snapshot."""
     async def scenario():
         hub = Hub(StateStore(), queue_max=8)
         viewer = await hub.add_viewer()
-        return viewer.queue.qsize()
+        return viewer.snapshot
 
-    assert asyncio.run(scenario()) == 0
+    assert asyncio.run(scenario()) == []
 
 
 def test_remove_viewer_stops_delivery():

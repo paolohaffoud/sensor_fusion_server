@@ -41,6 +41,7 @@ class Viewer:
         # producer waiting on a slow viewer.
         self.queue: asyncio.Queue[Message] = asyncio.Queue()
         self.queue_max = queue_max
+        self.snapshot: list[Message] = []   # sent first, never dropped
 
 
 class Hub:
@@ -53,7 +54,7 @@ class Hub:
     # ----- viewer lifecycle ------------------------------------------------
 
     async def add_viewer(self) -> Viewer:
-        """Register a new viewer and prime its queue with a snapshot of the
+        """Register a new viewer and give it a snapshot of the
         current per-source state, so a browser connecting mid-stream sees the
         current picture immediately instead of a blank screen."""
         viewer = Viewer(self._queue_max)
@@ -95,18 +96,19 @@ class Hub:
     # ----- snapshot for new viewers ---------------------------------------
 
     async def _send_snapshot(self, viewer: Viewer) -> None:
-        """Queue current state for a freshly connected viewer: for each known
+        """Collect current state for a freshly connected viewer: for each known
         source, its latest status, frame, and detection (whatever exists),
-        then how long it has been silent."""
+        then how long it has been silent. Kept apart from the queue so live
+        messages cannot push it out."""
         # freshest first: a viewer shows the first source it hears from
         for src in sorted(self._state.all_sources(), key=lambda s: s.silent_s):
             if src.latest_status is not None:
-                viewer.queue.put_nowait(json.dumps(src.latest_status))
+                viewer.snapshot.append(json.dumps(src.latest_status))
             if src.latest_frame is not None:
-                viewer.queue.put_nowait(src.latest_frame)
+                viewer.snapshot.append(src.latest_frame)
             if src.latest_detection is not None:
-                viewer.queue.put_nowait(json.dumps(src.latest_detection))
-            viewer.queue.put_nowait(json.dumps(
+                viewer.snapshot.append(json.dumps(src.latest_detection))
+            viewer.snapshot.append(json.dumps(
                 {"type": "last_seen", "source_id": src.source_id, "age_s": src.silent_s}))
 
     # ----- metrics ---------------------------------------------------------

@@ -24,17 +24,22 @@ async def stream_ws(ws: WebSocket) -> None:
 
     n_binary = n_text = 0
 
-    async def send_loop() -> None:
+    async def send(message) -> None:
         nonlocal n_binary, n_text
+        if isinstance(message, (bytes, bytearray)):
+            n_binary += 1
+            await ws.send_bytes(bytes(message))
+        else:
+            n_text += 1
+            await ws.send_text(message)
+
+    async def send_loop() -> None:
         try:
+            for message in viewer.snapshot:
+                await send(message)
+            viewer.snapshot.clear()   # free the frames
             while True:
-                message = await viewer.queue.get()
-                if isinstance(message, (bytes, bytearray)):
-                    n_binary += 1
-                    await ws.send_bytes(bytes(message))
-                else:
-                    n_text += 1
-                    await ws.send_text(message)
+                await send(await viewer.queue.get())
         except WebSocketDisconnect:
             pass
         except Exception as exc:  # pragma: no cover — defensive
