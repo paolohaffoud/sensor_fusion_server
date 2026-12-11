@@ -30,3 +30,6 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 sensor_fusion_server = ["web/**/*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["tools"]   # tests reuse the synthetic sensors
