@@ -20,7 +20,8 @@ proxy or tunnel)
 **Message framing.** Two kinds of WebSocket message are used:
 
 - **Text frames** carry a single JSON object and nothing else. Used for
-  messages with no binary payload: `hello`, `detection`, `status`.
+  messages with no binary payload: `hello`, `detection`, `status`,
+  `radar_plots`, `pose`.
 - **Binary frames** carry a JSON header *plus* a binary payload (e.g. a JPEG),
   packed using the framing described in §3. Used for: `frame`, `alert`.
 
@@ -115,7 +116,7 @@ Every message (text / binary) carries the same three envelope fields at the top 
 *what kind of message is this, who sent it, and when.*
 
 **`type`** — string, **required**.
-The message kind: one of `hello`, `frame`, `detection`, `status`, `alert`.
+The message kind: one of `hello`, `frame`, `detection`, `status`, `alert`, `radar_plots`, `pose`.
 This is the routing key of the entire protocol. A receiver reads `type` first and dispatches to the appropriate handler. A message whose `type` is unrecognised is ignored rather than treated as an error, so that a newer sender can introduce message kinds an older server does not yet understand.
 
 **`source_id`** — string, optional, defaults to `"default"`.
@@ -161,12 +162,29 @@ Version of the edge software.
 Declares the sensor's own properties, so the server does not need a
 per-sensor configuration file. All sub-fields optional:
 
-- `kind` — string, e.g. `"ir_camera"`, `"radar"`
+- `kind` — string, e.g. `"ir_camera"`, `"radar"`, `"ins"`
 - `hardware_model` — string, e.g. `"atr_1280hd"`
 - `frame_width_px` — integer, native sensor width
 - `frame_height_px` — integer, native sensor height
 - `hfov_deg` — number, horizontal field of view in degrees
 - `vfov_deg` — number, vertical field of view in degrees
+
+Sub-fields for radar and INS sources (§5.6, §5.7). The server does not use
+them yet:
+
+- `frame` — string, **required for a radar**. What its angles are relative
+  to: `sensor` (its own axes as mounted), `level` (roll and pitch already
+  removed, direction still relative to the platform) or `north` (level,
+  direction from true North).
+- `mount` — object, required when `frame` is `sensor`. Where the sensor sits
+  relative to the INS reference point: `offset_m` as `[forward, right, down]`
+  in metres, and `yaw_deg`, `pitch_deg`, `roll_deg`, applied in that order.
+- `sigma` — object, **required for a radar and for an INS**. Nominal 1σ
+  uncertainty; keys in §5.6 and §5.7.
+- `pose_source` — string. The `source_id` of the INS whose pose applies to
+  this sensor. Without it, measurements are stored but not placed in the world.
+- `fixed` — boolean, INS only. `true` for a surveyed, static installation:
+  the server holds the latest pose instead of interpolating.
 
 Example:
 ```json
@@ -326,6 +344,105 @@ Example header:
  "crop_size": [320, 256], "dog_size": [640, 512]}
 ```
 
+---
+
+### 5.6 `radar_plots`
+
+> **Not implemented yet.** The server ignores this message for now.
+
+The plots of one radar: its detections, before any tracking. Carries no
+binary payload. Send as a **text** WebSocket frame. The envelope `ts` is the
+time of the latest plot in the message.
+
+A radar must declare `frame` and `sigma` in its `hello` (§5.1). Plots from a
+radar that has not are stored but not used for fusion.
+
+**`plots`** — array of plot objects, **required**.
+May be empty: the radar looked and saw nothing. Each object contains:
+
+- **`range_m`** — number > 0, **required**. Distance from the radar, metres.
+- **`azimuth_deg`** — number, **required**. Direction, clockwise seen from
+  above, from the forward axis of the declared `frame`.
+- **`elevation_deg`** — number, optional. Angle above the frame's horizontal
+  plane. Omit for a 2D radar.
+- **`radial_speed_mps`** — number, optional. Rate of change of `range_m`:
+  positive when moving away. As measured, relative to the radar; not
+  corrected for the platform's own motion.
+- **`ts`** — number, optional. Measurement time of this plot; defaults to the
+  envelope `ts`. Required when plots in one message were measured more than
+  10 ms apart.
+- **`sigma`** — object, optional. 1σ uncertainty of this plot, keyed by
+  `range_m`, `azimuth_deg`, `elevation_deg`, `radial_speed_mps`. Overrides
+  the `hello` values key by key.
+- **`snr_db`** — number, optional. Signal-to-noise ratio.
+
+There are no quality flags. A degraded measurement (edge of scan, saturation)
+is sent with a larger `sigma`. A value that may be ambiguous is not sent:
+omit the radial speed, or drop the plot if the range is in doubt.
+
+Example, with the `hello` that goes before it:
+```json
+{"type": "hello", "ts": 1796967000.0, "source_id": "radar_1",
+ "sensor": {"kind": "radar", "frame": "sensor", "pose_source": "ins_1",
+            "mount": {"offset_m": [2.0, 0.0, -4.5],
+                      "yaw_deg": 0.0, "pitch_deg": 0.0, "roll_deg": 0.0},
+            "sigma": {"range_m": 5.0, "azimuth_deg": 0.5,
+                      "elevation_deg": 1.5, "radial_speed_mps": 0.3}}}
+```
+```json
+{"type": "radar_plots", "ts": 1796967001.25, "source_id": "radar_1",
+ "plots": [{"ts": 1796967001.12, "range_m": 3250.0, "azimuth_deg": 41.2,
+            "elevation_deg": 1.8, "radial_speed_mps": -62.0, "snr_db": 17.5,
+            "sigma": {"azimuth_deg": 0.9}}]}
+```
+
+---
+
+### 5.7 `pose`
+
+> **Not implemented yet.** The server ignores this message for now.
+
+Position, heading and attitude of a platform, from its INS. Carries no binary
+payload. Send as a **text** WebSocket frame, 50 to 100 times a second. The
+INS is a source of its own; sensors name it with `pose_source` in their
+`hello` (§5.1).
+
+The envelope `ts` is the time the pose was valid. The server will interpolate
+the pose to each measurement's time, so an accurate `ts` matters more than a
+high rate.
+
+All fields below are optional. A value the INS cannot vouch for is not sent,
+e.g. the heading during alignment.
+
+- `lat_deg`, `lon_deg` — numbers. Position of the INS reference point, WGS84.
+- `alt_m` — number. Height above the WGS84 ellipsoid, metres.
+- `heading_deg` — number. From true North, clockwise.
+- `pitch_deg`, `roll_deg` — numbers. Pitch positive bow up; roll positive
+  right side down.
+- `velocity_ned_mps` — `[north, east, down]`, metres per second.
+- `sigma` — object. 1σ uncertainty of this pose, keyed by `position_m`
+  (horizontal), `alt_m`, `heading_deg`, `pitch_deg`, `roll_deg`,
+  `velocity_mps`. Overrides the `hello` values key by key.
+- `source` — string. How the position was obtained: `gnss`, `rtk`,
+  `dead_reckoning` or `surveyed`. For the operator; fusion does not use it.
+
+A static installation sends the same message with its surveyed pose, declares
+`fixed: true` in its `hello`, and may send once a second.
+
+Example, with the `hello` that goes before it:
+```json
+{"type": "hello", "ts": 1796967000.0, "source_id": "ins_1",
+ "sensor": {"kind": "ins", "fixed": false,
+            "sigma": {"position_m": 1.5, "alt_m": 2.5, "heading_deg": 0.1,
+                      "pitch_deg": 0.02, "roll_deg": 0.02, "velocity_mps": 0.05}}}
+```
+```json
+{"type": "pose", "ts": 1796967001.12, "source_id": "ins_1",
+ "lat_deg": 12.345678, "lon_deg": -45.678901, "alt_m": 12.4,
+ "heading_deg": 87.35, "pitch_deg": -1.20, "roll_deg": 4.85,
+ "velocity_ned_mps": [0.4, 6.1, 0.1], "source": "gnss"}
+```
+
 ## 6. Multi-source (`source_id`)
 
 The protocol supports multiple sensors delivering to one server. Each message carries a `source_id` identifying which sensor produced it.
@@ -402,7 +519,6 @@ Declared here so implementers do not use these names for other purposes:
 
 - **`payload_kind: "raw_u16"`**: raw unsigned 16-bit sensor data, for transmitting scientific data products rather than display imagery. Reserved; not yet implemented.
 - **`payload_kind: "h264"`**: encoded video stream for bandwidth-constrained links. Reserved; not yet implemented.
-- **`type: "radar_detections"`**: sensor-agnostic radar detections in  world-relative coordinates (range, bearing, radial velocity, RCS). Reserved; not yet implemented.
 - Explicit payload part lengths in the `alert` header, replacing the JPEG marker-scanning described in §5.5.
 
 ### Negotiation
