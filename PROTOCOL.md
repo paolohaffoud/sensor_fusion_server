@@ -169,8 +169,8 @@ per-sensor configuration file. All sub-fields optional:
 - `hfov_deg` — number, horizontal field of view in degrees
 - `vfov_deg` — number, vertical field of view in degrees
 
-Sub-fields for radar and INS sources (§5.6, §5.7). The server does not use
-them yet:
+Sub-fields for radar and INS sources (§5.6, §5.7). The server stores all but
+`fixed`, and does not use them yet:
 
 - `frame` — string, **required for a radar**. What its angles are relative
   to: `sensor` (its own axes as mounted), `level` (roll and pitch already
@@ -348,7 +348,7 @@ Example header:
 
 ### 5.6 `radar_plots`
 
-> **Not implemented yet.** The server ignores this message for now.
+> The server validates, stores and forwards plots; it does not fuse them yet.
 
 The plots of one radar: its detections, before any tracking. Carries no
 binary payload. Send as a **text** WebSocket frame. The envelope `ts` is the

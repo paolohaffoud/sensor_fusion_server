@@ -29,15 +29,19 @@ from ..schemas import (
     DetectionMessage,
     FrameHeader,
     HelloMessage,
+    RadarPlotsMessage,
     StatusMessage,
 )
 
 log = logging.getLogger(__name__)
 router = APIRouter()
 
+# measurement messages, stored the same way: latest plus history
+MEASUREMENTS = {"detection": DetectionMessage, "radar_plots": RadarPlotsMessage}
+
 
 def handle_text(state: StateStore, hub: Hub, raw: str) -> None:
-    """Handle a text (JSON) message: hello / detection / status.
+    """Handle a text (JSON) message: hello / detection / radar_plots / status.
 
     Transport-agnostic: takes a raw JSON string, does everything, returns
     nothing. Malformed or unknown messages are logged and dropped (per
@@ -63,15 +67,19 @@ def handle_text(state: StateStore, hub: Hub, raw: str) -> None:
         state.register(hello.source_id, hello.sensor)
         log.info("ingest: hello from source %r (processor=%r)",
                  hello.source_id, hello.processor)
+        info = hello.sensor
+        if info and info.kind == "radar" and not (info.frame and info.sigma):
+            log.warning("ingest: radar %r declares no frame or sigma; "
+                        "its plots cannot be fused", hello.source_id)
         hub.broadcast(raw)
 
-    elif mtype == "detection":
+    elif mtype in MEASUREMENTS:
         try:
-            det = DetectionMessage.model_validate(msg)
+            meas = MEASUREMENTS[mtype].model_validate(msg)
         except ValidationError as exc:
-            log.warning("ingest: invalid detection dropped: %s", exc)
+            log.warning("ingest: invalid %s dropped: %s", mtype, exc)
             return
-        src = state.get_or_create(det.source_id)
+        src = state.get_or_create(meas.source_id)
         src.record_detection(msg)   # updates latest + rolling history buffer
         hub.broadcast(raw)
 

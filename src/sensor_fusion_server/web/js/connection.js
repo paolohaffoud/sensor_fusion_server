@@ -59,13 +59,15 @@ export class Connection {
                 console.warn("connection: unknown binary type", mtype);
             }
         } else {
-            // text: hello, detection, status, or the server's last_seen
+            // text: hello, detection, radar_plots, status, or the server's last_seen
             const msg = JSON.parse(data);
             const mtype = msg.type;
             if (mtype === "hello") {
                 this.emit("hello", msg);
             } else if (mtype === "detection") {
                 this.emit("detection", msg);
+            } else if (mtype === "radar_plots") {
+                this.emit("radar_plots", msg);   // nothing draws these yet
             } else if (mtype === "status") {
                 this.emit("status", msg);
             } else if (mtype === "last_seen") {

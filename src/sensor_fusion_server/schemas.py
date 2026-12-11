@@ -1,6 +1,8 @@
 from __future__ import annotations
-from typing import List, Literal, Optional, Tuple
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Dict, List, Literal, Optional, Tuple
+from pydantic import BaseModel, ConfigDict, Field, PositiveFloat
+
+Sigma = Dict[str, PositiveFloat]   # 1-sigma uncertainty, keyed by measurement name
 
 class FrameHeader(BaseModel):
     model_config = ConfigDict(extra="ignore")
@@ -29,6 +31,23 @@ class DetectionMessage(BaseModel):
     frame_size: Tuple[int, int]
     detections: List[Detection]
 
+class Plot(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    range_m:          float           = Field(gt=0)
+    azimuth_deg:      float
+    elevation_deg:    Optional[float] = None
+    radial_speed_mps: Optional[float] = None
+    ts:               Optional[float] = None
+    sigma:            Optional[Sigma] = None
+    snr_db:           Optional[float] = None
+
+class RadarPlotsMessage(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    source_id: str                    = "default"
+    type:      Literal["radar_plots"]
+    ts:        float
+    plots:     List[Plot]
+
 class ProcessorStats(BaseModel):
     model_config = ConfigDict(extra="ignore")
     fps_in:  Optional[float] = None
@@ -50,6 +69,13 @@ class StatusMessage(BaseModel):
     processor: Optional[ProcessorStats] = None
     camera:    Optional[CameraStatus]   = None
 
+class Mount(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    offset_m:  Tuple[float, float, float] = (0.0, 0.0, 0.0)  # forward, right, down
+    yaw_deg:   float                      = 0.0
+    pitch_deg: float                      = 0.0
+    roll_deg:  float                      = 0.0
+
 class SensorInfo(BaseModel):
     model_config = ConfigDict(extra="ignore")
     kind:            Optional[str]   = None  # e.g. "ir_camera", "radar"
@@ -58,6 +84,10 @@ class SensorInfo(BaseModel):
     frame_height_px: Optional[int]   = None
     hfov_deg:        Optional[float] = None
     vfov_deg:        Optional[float] = None
+    frame:           Optional[Literal["sensor", "level", "north"]] = None  # of its angles
+    mount:           Optional[Mount] = None
+    sigma:           Optional[Sigma] = None
+    pose_source:     Optional[str]   = None  # source_id of its INS
 
 class HelloMessage(BaseModel):
     model_config = ConfigDict(extra="ignore")
