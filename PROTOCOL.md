@@ -237,6 +237,16 @@ The frame these detections belong to; matches a `frame` message's `frame_id`.
 The coordinate space the bounding boxes are expressed in (normally equal to
 the frame's `orig_size`).
 
+**`pan_deg`**, **`tilt_deg`** — numbers, optional. Where the camera pointed
+at `ts`, relative to its base: pan clockwise seen from above, from the base's
+forward axis; tilt above the base's horizontal plane. A camera that cannot
+move sends 0 for both. Omit them when the angles at `ts` are not known, e.g.
+during a fast slew: the detections are then stored and forwarded but not
+placed in the world. The server does not use them yet.
+
+**`hfov_deg`**, **`vfov_deg`** — numbers, optional. Field of view at `ts`,
+for a camera that zooms. Override the `hello` values.
+
 **`detections`** — array of detection objects, **required**.
 May be empty. Each object contains:
 
@@ -253,7 +263,7 @@ May be empty. Each object contains:
 Example:
 ```json
 {"type": "detection", "ts": 1781856285.5, "frame_id": 47,
- "frame_size": [1280, 1024],
+ "frame_size": [1280, 1024], "pan_deg": 31.5, "tilt_deg": 4.0,
  "detections": [{"track_id": "track-112", "bbox": [640, 512, 24, 18],
                  "score": 0.91, "cls": "uav"}]}
 ```
@@ -262,7 +272,7 @@ Example:
 
 ### 5.4 `status`
 
-Periodic health and pose report. Carries no binary payload. Send as a **text** WebSocket frame. Both sub-objects and all their fields are optional; send whatever is available.
+Periodic health report. Carries no binary payload. Send as a **text** WebSocket frame. Both sub-objects and all their fields are optional; send whatever is available.
 
 **`processor`** — object, optional. Edge pipeline health:
 
@@ -271,21 +281,15 @@ Periodic health and pose report. Carries no binary payload. Send as a **text** W
 - `dropped` — integer, frames dropped
 - `name` — string
 
-**`camera`** — object, optional. Sensor state and pose:
+**`camera`** — object, optional. Sensor state:
 
 - `online` — boolean
-- `heading_deg` — number, azimuth from North, clockwise
-- `elevation_deg` — number, pitch above the local horizontal
-
-Note: `heading_deg` / `elevation_deg` here report *live* pose. In the current
-fixed-installation deployment the server uses static configured pose for
-projection; live pose reporting is the intended path for moving platforms.
 
 Example:
 ```json
 {"type": "status", "ts": 1781856285.5,
  "processor": {"fps_in": 14.0, "fps_out": 13.8, "dropped": 2},
- "camera": {"online": true, "heading_deg": 12.0, "elevation_deg": 18.6}}
+ "camera": {"online": true}}
 ```
 
 ---
@@ -485,6 +489,11 @@ Used in detection objects (§5.3) and the alert header (§5.5). Both spellings a
 ### Deprecated fields
 
 **`encoding`** — previously carried on `frame` headers with the constant value `"jpeg"`. Superseded by `payload_kind` (§5.2), which can express formats beyond JPEG. The server ignores `encoding` if present. New senders should omit it.
+
+**`heading_deg`**, **`elevation_deg`** — previously carried in `status.camera`
+as the camera's direction from North. Superseded by `pan_deg` and `tilt_deg`
+on `detection` (§5.3). The server does not use them. New senders should omit
+them.
 
 ### Unknown fields generally
 
