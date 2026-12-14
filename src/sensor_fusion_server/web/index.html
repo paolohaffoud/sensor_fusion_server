@@ -54,10 +54,6 @@
             state.updateStatus(msg.source_id ?? "default", msg);
         });
 
-        connection.on("hello", (msg) => {
-            console.log("source connected:", msg.source_id ?? "default", msg.processor);
-        });
-
         // sent once per source when we connect: how long it had been silent
         connection.on("last_seen", (msg) => {
             state.getSource(msg.source_id).lastSeen = performance.now() - msg.age_s * 1000;

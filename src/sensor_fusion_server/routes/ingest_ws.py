@@ -65,14 +65,13 @@ def handle_text(state: StateStore, hub: Hub, raw: str) -> None:
         except ValidationError as exc:
             log.warning("ingest: invalid hello dropped: %s", exc)
             return
-        state.register(hello.source_id, hello.sensor)
+        state.register(hello.source_id, hello.sensor)   # for the server: not forwarded
         log.info("ingest: hello from source %r (processor=%r)",
                  hello.source_id, hello.processor)
         info = hello.sensor
         if info and info.kind == "radar" and not (info.frame and info.sigma):
             log.warning("ingest: radar %r declares no frame or sigma; "
                         "its plots cannot be fused", hello.source_id)
-        hub.broadcast(raw)
 
     elif mtype in MEASUREMENTS:
         try:

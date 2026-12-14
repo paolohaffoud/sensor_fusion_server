@@ -22,11 +22,14 @@ def test_two_cameras_are_ingested_side_by_side():
 
         def send(ws, message):
             """Send one message and wait for the viewer to get the same one:
-            the server has then validated, stored and forwarded it."""
+            the server has then validated, stored and forwarded it.
+            A hello stays on the server, so there is nothing to wait for."""
             if isinstance(message, bytes):
                 ws.send_bytes(message)
             else:
                 ws.send_text(message)
+                if '"hello"' in message:
+                    return
             got = viewer.receive()
             assert message == (got.get("bytes") or got.get("text"))
 
