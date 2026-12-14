@@ -159,8 +159,7 @@ Human-readable name of the edge pipeline, e.g. `"ir-pipeline"`.
 Version of the edge software.
 
 **`sensor`** — object, optional.
-Declares the sensor's own properties, so the server does not need a
-per-sensor configuration file. All sub-fields optional:
+Declares the sensor's own properties. All sub-fields optional:
 
 - `kind` — string, e.g. `"ir_camera"`, `"radar"`, `"ins"`
 - `hardware_model` — string, e.g. `"atr_1280hd"`
@@ -169,22 +168,24 @@ per-sensor configuration file. All sub-fields optional:
 - `hfov_deg` — number, horizontal field of view in degrees
 - `vfov_deg` — number, vertical field of view in degrees
 
-Sub-fields for radar and INS sources (§5.6, §5.7). The server stores all but
-`fixed`, and does not use them yet:
+Sub-fields for radar and INS sources (§5.6, §5.7). The server stores them and
+does not use them yet:
 
 - `frame` — string, **required for a radar**. What its angles are relative
   to: `sensor` (its own axes as mounted), `level` (roll and pitch already
   removed, direction still relative to the platform) or `north` (level,
   direction from true North).
-- `mount` — object, required when `frame` is `sensor`. Where the sensor sits
-  relative to the INS reference point: `offset_m` as `[forward, right, down]`
-  in metres, and `yaw_deg`, `pitch_deg`, `roll_deg`, applied in that order.
+- `mount` — object, only with `pose_source`; required when `frame` is
+  `sensor`. Where the sensor sits relative to the INS reference point:
+  `offset_m` as `[forward, right, down]` in metres, and `yaw_deg`,
+  `pitch_deg`, `roll_deg`, applied in that order.
 - `sigma` — object, **required for a radar and for an INS**. Nominal 1σ
   uncertainty; keys in §5.6 and §5.7.
-- `pose_source` — string. The `source_id` of the INS whose pose applies to
-  this sensor. Without it, measurements are stored but not placed in the world.
-- `fixed` — boolean, INS only. `true` for a surveyed, static installation:
-  the server holds the latest pose instead of interpolating.
+- `pose_source` — string. The `source_id` of the INS on the same platform:
+  the sensor's pose comes from that INS and `mount`. Omit for a sensor that
+  does not move: the server reads its pose from its site file, by
+  `source_id`. With neither, measurements are stored but not placed in the
+  world.
 
 Example:
 ```json
@@ -424,16 +425,13 @@ e.g. the heading during alignment.
 - `sigma` — object. 1σ uncertainty of this pose, keyed by `position_m`
   (horizontal), `alt_m`, `heading_deg`, `pitch_deg`, `roll_deg`,
   `velocity_mps`. Overrides the `hello` values key by key.
-- `source` — string. How the position was obtained: `gnss`, `rtk`,
-  `dead_reckoning` or `surveyed`. For the operator; fusion does not use it.
-
-A static installation sends the same message with its surveyed pose, declares
-`fixed: true` in its `hello`, and may send once a second.
+- `source` — string. How the position was obtained: `gnss`, `rtk`
+  or `dead_reckoning`. For the operator; fusion does not use it.
 
 Example, with the `hello` that goes before it:
 ```json
 {"type": "hello", "ts": 1796967000.0, "source_id": "ins_1",
- "sensor": {"kind": "ins", "fixed": false,
+ "sensor": {"kind": "ins",
             "sigma": {"position_m": 1.5, "alt_m": 2.5, "heading_deg": 0.1,
                       "pitch_deg": 0.02, "roll_deg": 0.02, "velocity_mps": 0.05}}}
 ```
