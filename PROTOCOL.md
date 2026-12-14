@@ -180,8 +180,8 @@ them and does not use them yet:
   `sensor`. Where the sensor sits relative to the INS reference point:
   `offset_m` as `[forward, right, down]` in metres, and `yaw_deg`,
   `pitch_deg`, `roll_deg`, applied in that order. For a camera, of its base.
-- `sigma` — object, **required for a radar and for an INS**. Nominal 1σ
-  uncertainty; keys in §5.6 and §5.7.
+- `sigma` — object, **required for a radar, a camera and an INS**. Nominal
+  1σ uncertainty; keys in §5.3, §5.6 and §5.7.
 - `pose_source` — string. The `source_id` of the INS on the same platform:
   the sensor's pose comes from that INS and `mount`. Omit for a sensor that
   does not move: the server reads its pose from its site file, by
@@ -194,7 +194,7 @@ Example:
  "processor": "ir-pipeline", "version": "0.1",
  "sensor": {"kind": "ir_camera", "frame_width_px": 1280,
             "frame_height_px": 1024, "hfov_deg": 44.0, "vfov_deg": 35.2,
-            "frame": "sensor"}}
+            "frame": "sensor", "sigma": {"pan_deg": 0.05, "tilt_deg": 0.05}}}
 ```
 
 ---
@@ -232,8 +232,9 @@ Example header:
 
 The detections found in one frame. Carries no binary payload. Send as a **text** WebSocket frame.
 
-A camera must declare `frame` in its `hello` (§5.1). Detections from a camera
-that has not are stored and forwarded but not placed in the world.
+A camera must declare `frame` and `sigma` in its `hello` (§5.1). Detections
+from a camera that has not are stored and forwarded but not placed in the
+world.
 
 **`frame_id`** — integer, **required**.
 The frame these detections belong to; matches a `frame` message's `frame_id`.
@@ -251,6 +252,12 @@ but not placed in the world. The server does not use them yet.
 
 **`hfov_deg`**, **`vfov_deg`** — numbers, optional. Field of view at `ts`,
 for a camera that zooms. Override the `hello` values.
+
+**`sigma`** — object, optional. 1σ uncertainty of `pan_deg` and `tilt_deg`,
+keyed by those names. Overrides the `hello` values key by key, e.g. larger
+while the camera slews. A camera that cannot move declares how steadily it
+holds its direction. The uncertainty of a box in the picture is not sent:
+the server will derive it from the box.
 
 **`detections`** — array of detection objects, **required**.
 May be empty. Each object contains:
