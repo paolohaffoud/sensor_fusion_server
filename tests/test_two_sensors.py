@@ -4,6 +4,7 @@ import json
 import time
 from itertools import islice
 
+import anyio
 import pytest
 from fastapi.testclient import TestClient
 
@@ -15,6 +16,12 @@ from sensor_fusion_server.wire import decode_binary_frame
 
 N = 5                      # ticks per sensor while all are connected
 KEPT = {"hello", "pose"}   # stay on the server: nothing reaches the viewer
+
+
+async def receive(stream, timeout=2.0):
+    """The next message, or TimeoutError: a lost message fails the test instead of hanging it."""
+    with anyio.fail_after(timeout):
+        return await stream.receive()
 
 
 @pytest.fixture
@@ -32,7 +39,7 @@ def rig():
                 ws.send_text(message)
                 if json.loads(message)["type"] in KEPT:
                     return
-            got = viewer.receive()
+            got = viewer.portal.call(receive, viewer._send_rx)
             assert message == (got.get("bytes") or got.get("text"))
 
         yield client, app.state.store, send
