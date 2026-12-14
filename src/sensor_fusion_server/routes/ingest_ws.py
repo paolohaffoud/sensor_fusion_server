@@ -29,6 +29,7 @@ from ..schemas import (
     DetectionMessage,
     FrameHeader,
     HelloMessage,
+    PoseMessage,
     RadarPlotsMessage,
     StatusMessage,
 )
@@ -41,7 +42,7 @@ MEASUREMENTS = {"detection": DetectionMessage, "radar_plots": RadarPlotsMessage}
 
 
 def handle_text(state: StateStore, hub: Hub, raw: str) -> None:
-    """Handle a text (JSON) message: hello / detection / radar_plots / status.
+    """Handle a text (JSON) message: hello / detection / radar_plots / pose / status.
 
     Transport-agnostic: takes a raw JSON string, does everything, returns
     nothing. Malformed or unknown messages are logged and dropped (per
@@ -82,6 +83,14 @@ def handle_text(state: StateStore, hub: Hub, raw: str) -> None:
         src = state.get_or_create(meas.source_id)
         src.record_detection(msg)   # updates latest + rolling history buffer
         hub.broadcast(raw)
+
+    elif mtype == "pose":
+        try:
+            pose = PoseMessage.model_validate(msg)
+        except ValidationError as exc:
+            log.warning("ingest: invalid pose dropped: %s", exc)
+            return
+        state.get_or_create(pose.source_id).poses.append(pose)   # server's use only: not forwarded
 
     elif mtype == "status":
         try:

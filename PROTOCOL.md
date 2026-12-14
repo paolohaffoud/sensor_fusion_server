@@ -400,7 +400,8 @@ Example, with the `hello` that goes before it:
 
 ### 5.7 `pose`
 
-> **Not implemented yet.** The server ignores this message for now.
+> The server validates and stores poses; it does not use them yet. Poses are
+> never forwarded to viewers.
 
 Position, heading and attitude of a platform, from its INS. Carries no binary
 payload. Send as a **text** WebSocket frame, 50 to 100 times a second. The

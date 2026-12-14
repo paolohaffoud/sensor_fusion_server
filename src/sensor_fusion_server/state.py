@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from collections import deque
 from typing import Deque, Optional
 
-from .schemas import SensorInfo
+from .schemas import PoseMessage, SensorInfo
 
 log = logging.getLogger(__name__)
 
@@ -18,6 +18,7 @@ class SensorState:
     latest_detection:  Optional[dict]       = None
     latest_status:     Optional[dict]       = None
     recent_detections: Deque[dict]          = field(default_factory=lambda: deque(maxlen=1000))
+    poses:             Deque[PoseMessage]   = field(default_factory=lambda: deque(maxlen=1000))  # INS history
     last_seen:         float                = field(default_factory=time.monotonic)  # server clock
 
     @property

@@ -13,6 +13,11 @@ RADAR_HELLO = {"type": "hello", "ts": 1796967000.0, "source_id": "radar_1",
                           "mount": {"offset_m": [2.0, 0.0, -4.5]}, "sigma": SIGMA}}
 PLOT = {"ts": 1796967001.12, "range_m": 3250.0, "azimuth_deg": 41.2, "elevation_deg": 1.8,
         "radial_speed_mps": -62.0, "snr_db": 17.5, "sigma": {"azimuth_deg": 0.9}}
+# the PROTOCOL.md §5.7 example
+POSE = {"type": "pose", "ts": 1796967001.12, "source_id": "ins_1",
+        "lat_deg": 12.345678, "lon_deg": -45.678901, "alt_m": 12.4,
+        "heading_deg": 87.35, "pitch_deg": -1.20, "roll_deg": 4.85,
+        "velocity_ned_mps": [0.4, 6.1, 0.1], "source": "gnss"}
 
 
 def ingest(message):
@@ -64,3 +69,17 @@ def test_radar_hello_keeps_frame_mount_and_sigma():
     info = ingest(RADAR_HELLO).get("radar_1").info
     assert (info.frame, info.pose_source, info.sigma) == ("sensor", "ins_1", SIGMA)
     assert info.mount.offset_m == (2.0, 0.0, -4.5)
+
+
+def test_poses_are_stored_and_not_forwarded():
+    store, forwarded = StateStore(), []
+    hub = SimpleNamespace(broadcast=forwarded.append)
+    for i in range(3):
+        handle_text(store, hub, json.dumps({**POSE, "ts": POSE["ts"] + i / 100}))
+    poses = store.get("ins_1").poses
+    assert len(poses) == 3 and poses[-1].roll_deg == 4.85
+    assert forwarded == []
+
+
+def test_pose_with_impossible_latitude_is_dropped():
+    assert ingest({**POSE, "lat_deg": 123.0}).get("ins_1") is None

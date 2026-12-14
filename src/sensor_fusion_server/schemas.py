@@ -48,6 +48,21 @@ class RadarPlotsMessage(BaseModel):
     ts:        float
     plots:     List[Plot]
 
+class PoseMessage(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+    source_id:        str             = "default"
+    type:             Literal["pose"]
+    ts:               float
+    lat_deg:          Optional[float] = Field(default=None, ge=-90, le=90)
+    lon_deg:          Optional[float] = Field(default=None, ge=-180, le=180)
+    alt_m:            Optional[float] = None
+    heading_deg:      Optional[float] = None
+    pitch_deg:        Optional[float] = None
+    roll_deg:         Optional[float] = None
+    velocity_ned_mps: Optional[Tuple[float, float, float]] = None
+    sigma:            Optional[Sigma] = None
+    source:           Optional[str]   = None
+
 class ProcessorStats(BaseModel):
     model_config = ConfigDict(extra="ignore")
     fps_in:  Optional[float] = None
