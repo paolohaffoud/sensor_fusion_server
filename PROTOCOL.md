@@ -168,17 +168,18 @@ Declares the sensor's own properties. All sub-fields optional:
 - `hfov_deg` — number, horizontal field of view in degrees
 - `vfov_deg` — number, vertical field of view in degrees
 
-Sub-fields for radar and INS sources (§5.6, §5.7). The server stores them and
-does not use them yet:
+Sub-fields that place a sensor's measurements in the world. The server stores
+them and does not use them yet:
 
-- `frame` — string, **required for a radar**. What its angles are relative
-  to: `sensor` (its own axes as mounted), `level` (roll and pitch already
-  removed, direction still relative to the platform) or `north` (level,
-  direction from true North).
+- `frame` — string, **required for a radar and for a camera**. What its
+  angles are relative to: `sensor` (its own axes as mounted; for a camera,
+  those of its base), `level` (roll and pitch already removed, direction
+  still relative to the platform) or `north` (level, direction from true
+  North).
 - `mount` — object, only with `pose_source`; required when `frame` is
   `sensor`. Where the sensor sits relative to the INS reference point:
   `offset_m` as `[forward, right, down]` in metres, and `yaw_deg`,
-  `pitch_deg`, `roll_deg`, applied in that order.
+  `pitch_deg`, `roll_deg`, applied in that order. For a camera, of its base.
 - `sigma` — object, **required for a radar and for an INS**. Nominal 1σ
   uncertainty; keys in §5.6 and §5.7.
 - `pose_source` — string. The `source_id` of the INS on the same platform:
@@ -192,7 +193,8 @@ Example:
 {"type": "hello", "ts": 1781856285.5, "source_id": "cam_fwd",
  "processor": "ir-pipeline", "version": "0.1",
  "sensor": {"kind": "ir_camera", "frame_width_px": 1280,
-            "frame_height_px": 1024, "hfov_deg": 44.0, "vfov_deg": 35.2}}
+            "frame_height_px": 1024, "hfov_deg": 44.0, "vfov_deg": 35.2,
+            "frame": "sensor"}}
 ```
 
 ---
@@ -230,6 +232,9 @@ Example header:
 
 The detections found in one frame. Carries no binary payload. Send as a **text** WebSocket frame.
 
+A camera must declare `frame` in its `hello` (§5.1). Detections from a camera
+that has not are stored and forwarded but not placed in the world.
+
 **`frame_id`** — integer, **required**.
 The frame these detections belong to; matches a `frame` message's `frame_id`.
 
@@ -238,11 +243,11 @@ The coordinate space the bounding boxes are expressed in (normally equal to
 the frame's `orig_size`).
 
 **`pan_deg`**, **`tilt_deg`** — numbers, optional. Where the camera pointed
-at `ts`, relative to its base: pan clockwise seen from above, from the base's
-forward axis; tilt above the base's horizontal plane. A camera that cannot
-move sends 0 for both. Omit them when the angles at `ts` are not known, e.g.
-during a fast slew: the detections are then stored and forwarded but not
-placed in the world. The server does not use them yet.
+at `ts`, in the declared `frame`: pan clockwise seen from above, from the
+frame's forward axis; tilt above the frame's horizontal plane. A camera that
+cannot move sends 0 for both. Omit them when the angles at `ts` are not
+known, e.g. during a fast slew: the detections are then stored and forwarded
+but not placed in the world. The server does not use them yet.
 
 **`hfov_deg`**, **`vfov_deg`** — numbers, optional. Field of view at `ts`,
 for a camera that zooms. Override the `hello` values.
