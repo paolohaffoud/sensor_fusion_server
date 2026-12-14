@@ -1,38 +1,56 @@
-"""Two synthetic cameras through the real app: /ingest, /stream and /healthz."""
+"""Synthetic sensors through the real app: /ingest, /stream and /healthz."""
 
+import json
+import time
 from itertools import islice
 
+import pytest
 from fastapi.testclient import TestClient
 
-from fake_camera import ticks
+import fake_camera
+import fake_ins
+import fake_radar
 from sensor_fusion_server.app import create_app
 from sensor_fusion_server.wire import decode_binary_frame
 
-N = 5   # frames per camera while both are connected
+N = 5                      # ticks per sensor while all are connected
+KEPT = {"hello", "pose"}   # stay on the server: nothing reaches the viewer
 
 
-def test_two_cameras_are_ingested_side_by_side():
+@pytest.fixture
+def rig():
+    """The real app with one viewer connected: (client, store, send)."""
     app = create_app()
-    store = app.state.store
-    cam_a, cam_b = ticks("cam_a"), ticks("cam_b")
-
-    with (TestClient(app) as client,
-          client.websocket_connect("/stream") as viewer,
-          client.websocket_connect("/ingest") as b):
+    with TestClient(app) as client, client.websocket_connect("/stream") as viewer:
 
         def send(ws, message):
             """Send one message and wait for the viewer to get the same one:
-            the server has then validated, stored and forwarded it.
-            A hello stays on the server, so there is nothing to wait for."""
+            the server has then validated, stored and forwarded it."""
             if isinstance(message, bytes):
                 ws.send_bytes(message)
             else:
                 ws.send_text(message)
-                if '"hello"' in message:
+                if json.loads(message)["type"] in KEPT:
                     return
             got = viewer.receive()
             assert message == (got.get("bytes") or got.get("text"))
 
+        yield client, app.state.store, send
+
+
+def wait_for(condition, timeout=2.0):
+    """For messages the viewer never gets: wait until the server has stored them."""
+    end = time.monotonic() + timeout
+    while not condition() and time.monotonic() < end:
+        time.sleep(0.01)
+    assert condition()
+
+
+def test_two_cameras_are_ingested_side_by_side(rig):
+    client, store, send = rig
+    cam_a, cam_b = fake_camera.ticks("cam_a"), fake_camera.ticks("cam_b")
+
+    with client.websocket_connect("/ingest") as b:
         with client.websocket_connect("/ingest") as a:
             for batch_a, batch_b in islice(zip(cam_a, cam_b), N):
                 for message_a, message_b in zip(batch_a, batch_b):   # interleaved
@@ -59,3 +77,43 @@ def test_two_cameras_are_ingested_side_by_side():
             send(b, message)
         assert len(store.get("cam_b").recent_detections) == N + 1
         assert len(store.get("cam_a").recent_detections) == N
+
+
+def test_camera_radar_and_ins_are_ingested_side_by_side(rig):
+    client, store, send = rig
+    cam, radar, ins = fake_camera.ticks("cam_a"), fake_radar.ticks("radar_1"), fake_ins.ticks("ins_1")
+    poses = lambda: len(s.poses) if (s := store.get("ins_1")) else 0
+
+    with client.websocket_connect("/ingest") as c, client.websocket_connect("/ingest") as i:
+        with client.websocket_connect("/ingest") as r:
+            for batches in islice(zip(ins, cam, radar), N):
+                for ws, batch in zip((i, c, r), batches):
+                    for message in batch:
+                        send(ws, message)   # 4. the viewer gets each one, and no hello or pose
+            wait_for(lambda: poses() == N)
+
+            # 1. all three are known and none has gone quiet
+            sources = client.get("/healthz").json()["sources"]
+            assert set(sources) == {"cam_a", "radar_1", "ins_1"}
+            assert max(sources.values()) < 5
+
+            # 2. each holds its own data and nothing of the others
+            cam_s, radar_s, ins_s = (store.get(s) for s in ("cam_a", "radar_1", "ins_1"))
+            assert (cam_s.info.kind, radar_s.info.kind, ins_s.info.kind) == ("camera", "radar", "ins")
+            assert radar_s.info.pose_source == "ins_1"
+            assert {d["type"] for d in cam_s.recent_detections} == {"detection"}
+            assert {d["type"] for d in radar_s.recent_detections} == {"radar_plots"}
+            assert {p.source_id for p in ins_s.poses} == {"ins_1"}
+            assert not (cam_s.poses or radar_s.poses or ins_s.recent_detections)
+
+            # 3. every measurement was recorded
+            assert len(cam_s.recent_detections) == len(radar_s.recent_detections) == N
+            assert len(radar_s.latest_detection["plots"]) == 3
+
+        # 5. the radar has disconnected; the camera and the INS carry on
+        for ws, batch in ((c, next(cam)), (i, next(ins))):
+            for message in batch:
+                send(ws, message)
+        wait_for(lambda: poses() == N + 1)
+        assert len(store.get("cam_a").recent_detections) == N + 1
+        assert len(store.get("radar_1").recent_detections) == N
