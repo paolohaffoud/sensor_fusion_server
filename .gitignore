@@ -8,3 +8,6 @@ captures/
 *.egg-info/
 .DS_Store
 docker-data/
+# real sensor positions; only the invented example is tracked
+site*.json
+!site.example.json
