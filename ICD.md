@@ -112,20 +112,38 @@ Messages conform to **PROTOCOL.md v1**. Sensor-relevant messages:
 *The non-obvious requirements. Violating these produces a sensor that appears
 to work but corrupts downstream processing (silent failures).*
 
-- **Coordinate space:** detection bboxes MUST be in `orig_size` pixel space;
-  `frame`/`detection` MUST report `orig_size` / `frame_size` truthfully.
-  [elaborate later: a wrong size silently mis-scales every box + projection.]
-- **Timestamps:** `ts` MUST be capture time, Unix seconds (float). [elaborate
-  later: fusion time-alignment; clocks synced externally — NTP/PTP/GPS.]
-- **Bandwidth:** total link budget ~30 Mbps. Send encoded previews, not raw.
-  [reserved: two-stream design — preview + sparse raw crops — PROTOCOL.md §8.]
+- **Placing:** a camera or a radar MUST declare `frame` and `sigma`, and
+  where its pose comes from: `pose_source` and `mount` (`PROTOCOL.md` §5.1)
+  when it rides with an INS, the hand-over below when it does not move.
+  Without them its measurements are stored and forwarded, and never placed
+  in the world.
+- **Angles:** MUST be measured as the declared `frame` says, with the senses
+  of `PROTOCOL.md` (§5.3, §5.6). Declaring `north` while sending angles
+  relative to the platform is the typical silent failure.
+- **Uncertainty:** every `sigma` MUST be an honest 1σ. There are no quality
+  flags: a degraded value is sent with a larger `sigma`, a doubtful one is
+  not sent. An understated `sigma` makes fusion trust the sensor too much.
+- **A sensor that does not move** does not send its pose. The integrator
+  gives the server's operator its surveyed position and orientation, and how
+  well each is known, to be recorded under its `source_id`. The format is
+  not defined yet.
+- **Timestamps:** `ts` MUST be capture time, Unix seconds (float), from a
+  clock synchronised externally (NTP, PTP or GPS): fusion aligns sensors by
+  `ts`, so an error in time becomes an error in position.
 - **`source_id`:** stable and unique per physical sensor for the sensor's
-  lifetime; do NOT reuse one id for two sensors.
+  lifetime; do NOT reuse one id for two sensors. It is also how a sensor
+  names its INS (`pose_source`) and how the server finds a surveyed pose: a
+  changed or mistyped id leaves the sensor unplaced.
+- **Coordinate space:** detection bboxes MUST be in `orig_size` pixel space;
+  `frame`/`detection` MUST report `orig_size` / `frame_size` truthfully: a
+  wrong size silently mis-scales every box.
 - **`track_id` scope:** only unique WITHIN a source; the server keys tracks by
   `(source_id, track_id)`. Sensors MUST NOT coordinate track_ids across
-  sensors. [reserved: cross-source association is the server's job — future.]
+  sensors: matching targets across sensors is the server's job.
 - **Payload honesty:** `payload_kind` MUST describe the payload truthfully
   (`jpeg_preview` now; `raw_u16` reserved).
+- **Bandwidth:** the link is narrow. Send encoded previews, not raw sensor
+  data.
 
 ## 6. What the sensor can expect FROM the server
 
