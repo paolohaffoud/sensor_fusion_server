@@ -89,8 +89,8 @@ Messages conform to **PROTOCOL.md v1**. Sensor-relevant messages:
 |---------------|---------|------------|---------------------------------|-------------|
 | `hello`       | all     | text       | first, on every connect         | §5.1        |
 | `frame`       | camera  | binary     | per captured frame (preview)    | §5.2        |
-| `detection`   | camera  | text       | per frame with candidates       | §5.3        |
-| `radar_plots` | radar   | text       | as plots are produced           | §5.6        |
+| `detection`   | camera  | text       | per frame searched, even empty  | §5.3        |
+| `radar_plots` | radar   | text       | once per scan at least          | §5.6        |
 | `pose`        | INS     | text       | 50 to 100 times a second        | §5.7        |
 | `status`      | any     | text       | periodically (health), optional | §5.4        |
 | `alert`       | —       | binary     | legacy; the server ignores it   | §5.5        |

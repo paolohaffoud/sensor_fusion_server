@@ -230,7 +230,7 @@ Example header:
 
 ### 5.3 `detection`
 
-The detections found in one frame. Carries no binary payload. Send as a **text** WebSocket frame.
+The detections found in one frame. Sent for every frame searched, also when nothing was found: the server then knows where the camera looked and saw nothing. Carries no binary payload. Send as a **text** WebSocket frame.
 
 A camera must declare `frame`, `sigma` and its field of view in its `hello`
 (§5.1). Detections from a camera that has not are stored and forwarded but
@@ -370,6 +370,9 @@ Example header:
 The plots of one radar: its detections, before any tracking. Carries no
 binary payload. Send as a **text** WebSocket frame. The envelope `ts` is the
 time of the latest plot in the message.
+
+Sent at least once per scan, also when there is no plot; the envelope `ts`
+is then the time the scan ended.
 
 A radar must declare `frame` and `sigma` in its `hello` (§5.1). Plots from a
 radar that has not are stored but not used for fusion.
