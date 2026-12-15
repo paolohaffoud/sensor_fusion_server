@@ -58,3 +58,45 @@ It gives no pose when:
 Assumed, not checked: every `ts` is on the same time scale. The server does
 not know the difference between two edge clocks; 50 ms of it is 0.6° on that
 platform.
+
+## 3. The pose of a sensor that rides with an INS
+
+A sensor that names an INS in `pose_source` gets its pose at a time *t* from
+the pose of that INS at *t* (§2) and its own `mount` (`PROTOCOL.md` §5.1):
+
+| Value | How | Needs from the INS |
+|---|---|---|
+| position | INS position plus `offset_m`, turned by the INS's heading, pitch and roll | position; the three angles unless the offset is zero |
+| orientation | INS orientation turned by the mount's `yaw_deg`, `pitch_deg`, `roll_deg`; heading, pitch and roll are read back from the result | the three angles |
+| velocity | INS velocity plus the velocity of the turned offset, from how it changes between the two messages around *t* | velocity; the three angles unless the offset is zero |
+
+- A value whose needs are not met is left out; the others are still given.
+- Angles are not added: with a mount yaw of 90°, the platform's roll is the
+  sensor's pitch.
+- The offset's own velocity is not small: 4.5 m above an INS rolling at 12°/s
+  moves at about 1 m/s.
+- No pose of the INS at *t*, or no `mount`: no pose. "Not yet" stays "not yet".
+- `origin` is `ins`.
+
+Its `sigma`:
+
+| Key | Value |
+|---|---|
+| `position_m`, `alt_m` | the INS's, combined (root sum of squares) with the offset's length times the largest of the INS's three angle `sigma` |
+| `heading_deg` | the INS's |
+| `pitch_deg`, `roll_deg` | the larger of the INS's two |
+| `velocity_mps` | the INS's |
+
+- The added position term is under 1 cm for an offset of 4.9 m and 0.1°; it
+  counts on a large platform.
+- The mount can turn the platform's roll into the sensor's pitch, so the two
+  share the larger `sigma`. Exact for a mount turned by `yaw_deg` only, an
+  approximation for a tilted one.
+
+Assumed, not checked:
+
+- `mount` is exact and the platform rigid. A sensor fixed 0.3° off its
+  declared `yaw_deg` is wrong by three times a heading `sigma` of 0.1°,
+  always the same way, and nothing in the pose says so.
+- The INS's angle error does not change between two neighbouring messages, so
+  the velocity of the offset adds nothing to `velocity_mps`.
