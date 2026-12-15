@@ -174,10 +174,11 @@ them and does not use them yet:
   those of its base), `level` (roll and pitch already removed, direction
   still relative to the platform) or `north` (level, direction from true
   North).
-- `mount` — object, only with `pose_source`; required when `frame` is
-  `sensor`. Where the sensor sits relative to the INS reference point:
-  `offset_m` as `[forward, right, down]` in metres, and `yaw_deg`,
-  `pitch_deg`, `roll_deg`, applied in that order. For a camera, of its base.
+- `mount` — object, **required with `pose_source`** and only used with it:
+  without it the sensor has no pose. Where the sensor sits relative to the
+  INS reference point: `offset_m` as `[forward, right, down]` in metres, and
+  `yaw_deg`, `pitch_deg`, `roll_deg`, applied in that order. A part left out
+  is zero. For a camera, of its base.
 - `sigma` — object, **required for a radar, a camera and an INS**. Nominal
   1σ uncertainty; keys in §5.3, §5.6 and §5.7.
 - `pose_source` — string. The `source_id` of the INS on the same platform:
