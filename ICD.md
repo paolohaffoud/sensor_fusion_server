@@ -74,13 +74,13 @@ A camera's edge unit is also responsible for:
 
 1. Connect: WebSocket to `/ingest` (see `PROTOCOL.md` §2 for endpoint/auth).
 2. First message: `hello` — declares `source_id`, processor name, and
-   `sensor` info (kind, optics). SHOULD be sent before any data.
-3. Steady state: stream `frame` (binary), `detection` (text), `status` (text)
-   messages as data is produced.
+   `sensor` info (§2). MUST be sent before any data: measurements that arrive
+   before it cannot be placed in the world.
+3. Steady state: send the messages of its kind (§4) as data is produced.
 4. Malformed messages are logged and dropped by the server; the connection is
    NOT closed. A dropped message = lost data.
-5. Reconnection: on disconnect, reconnect and re-send `hello`. [elaborate
-   later: registration is re-established by hello.]
+5. Reconnection: on disconnect, reconnect and re-send `hello`: the server may
+   have restarted and lost the first one.
 6. Text vs binary framing: messages with an image/binary payload go as binary
    frames (§3 of PROTOCOL.md); pure-metadata messages go as text. See §4.
 
@@ -91,13 +91,15 @@ PROTOCOL.md — do not duplicate it here.*
 
 Messages conform to **PROTOCOL.md v1**. Sensor-relevant messages:
 
-| Message     | Frame type | When                          | PROTOCOL.md |
-|-------------|-----------|-------------------------------|-------------|
-| `hello`     | text      | once, on connect              | §5.1        |
-| `frame`     | binary    | per captured frame (preview)  | §5.2        |
-| `detection` | text      | per frame with candidates     | §5.3        |
-| `status`    | text      | periodically (health/pose)    | §5.4        |
-| `alert`     | binary    | (legacy; server ignores now)  | §5.5        |
+| Message       | Sent by | Frame type | When                            | PROTOCOL.md |
+|---------------|---------|------------|---------------------------------|-------------|
+| `hello`       | all     | text       | first, on every connect         | §5.1        |
+| `frame`       | camera  | binary     | per captured frame (preview)    | §5.2        |
+| `detection`   | camera  | text       | per frame with candidates       | §5.3        |
+| `radar_plots` | radar   | text       | as plots are produced           | §5.6        |
+| `pose`        | INS     | text       | 50 to 100 times a second        | §5.7        |
+| `status`      | any     | text       | periodically (health), optional | §5.4        |
+| `alert`       | —       | binary     | legacy; the server ignores it   | §5.5        |
 
 - Every message carries the common envelope (`type`, `source_id`, `ts`) —
   PROTOCOL.md §4.
