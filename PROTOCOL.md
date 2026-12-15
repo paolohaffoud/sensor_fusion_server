@@ -165,8 +165,6 @@ Declares the sensor's own properties. All sub-fields optional:
 - `hardware_model` — string, e.g. `"atr_1280hd"`
 - `frame_width_px` — integer, native sensor width
 - `frame_height_px` — integer, native sensor height
-- `hfov_deg` — number, horizontal field of view in degrees
-- `vfov_deg` — number, vertical field of view in degrees
 
 Sub-fields that place a sensor's measurements in the world. The server stores
 them and does not use them yet:
@@ -187,6 +185,8 @@ them and does not use them yet:
   does not move: the server reads its pose from its site file, by
   `source_id`. With neither, measurements are stored but not placed in the
   world.
+- `hfov_deg`, `vfov_deg` — numbers, **required for a camera**. Horizontal
+  and vertical field of view of the whole picture, in degrees.
 
 Example:
 ```json
@@ -232,9 +232,9 @@ Example header:
 
 The detections found in one frame. Carries no binary payload. Send as a **text** WebSocket frame.
 
-A camera must declare `frame` and `sigma` in its `hello` (§5.1). Detections
-from a camera that has not are stored and forwarded but not placed in the
-world.
+A camera must declare `frame`, `sigma` and its field of view in its `hello`
+(§5.1). Detections from a camera that has not are stored and forwarded but
+not placed in the world.
 
 **`frame_id`** — integer, **required**.
 The frame these detections belong to; matches a `frame` message's `frame_id`.
