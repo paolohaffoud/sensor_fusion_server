@@ -100,3 +100,42 @@ Assumed, not checked:
   always the same way, and nothing in the pose says so.
 - The INS's angle error does not change between two neighbouring messages, so
   the velocity of the offset adds nothing to `velocity_mps`.
+
+## 4. The pose of a sensor that does not move
+
+The server's operator writes it in the **site file**: JSON, one entry per
+`source_id`, with the fields of a `pose` message (`PROTOCOL.md` §5.7) except
+the velocity:
+
+    {"cam_a": {"lat_deg": 12.345000, "lon_deg": -45.678000, "alt_m": 31.0,
+               "heading_deg": 140.0, "pitch_deg": 0.0, "roll_deg": 0.0,
+               "sigma": {"position_m": 0.5, "alt_m": 0.5, "heading_deg": 0.5,
+                         "pitch_deg": 0.2, "roll_deg": 0.2}}}
+
+- The values are those of §1: the sensor's own reference point and axes; for
+  a camera, of its base. There is no `mount`.
+- Senses are those of §5.7. The two usual mistakes: a heading from magnetic
+  North, and a height above sea level instead of above the ellipsoid. They
+  are wrong by degrees and by tens of metres.
+- A value may be left out, e.g. pitch and roll for a `north` radar. A value
+  given needs its `sigma`.
+- The `sigma` is the error of the survey: constant, not noise.
+
+The pose at any time is the entry as written, with a velocity of zero, known
+exactly, and `origin` `site`. An entry is used unless the sensor's `hello`
+names an INS; the server then logs that it is not used.
+
+Reading it:
+
+- The setting `C2_SITE_FILE` gives its path. Not set: no site file, and a
+  sensor that does not move has no pose.
+- It is read once, at start. A change needs a restart.
+- A fault stops the server at start, by name: file missing, not JSON, unknown
+  field, a value without its `sigma`, `lat_deg` without `lon_deg`. The file
+  is written by hand; a half-read one would fail silently.
+
+Keeping it out of the repository:
+
+- The real file holds real positions and is never committed: `site.json` is
+  in `.gitignore`.
+- The repository carries `site.example.json`, with invented values.
