@@ -6,12 +6,6 @@ camera, a radar or an INS.
 Companion: this document references `PROTOCOL.md` (the wire/message spec) for
 all byte-level detail and does not duplicate it.
 
-> Writing convention for this draft: facts and obligations are stated
-> completely; *explanations* may be terse or deferred (marked
-> `[elaborate later]`). Extending this to a self-contained third-party guide
-> means adding explanation around facts that are already here — never
-> restructuring.
-
 ---
 
 ## 1. Conceptual model — a sensor's role in the system
@@ -151,46 +145,81 @@ to work but corrupts downstream processing (silent failures).*
 
 - The server accepts the ingest connection (auth per PROTOCOL.md §2; currently
   a deferred stub — allows all).
-- The server validates, stores latest-per-source state, buffers recent
-  candidates, and broadcasts messages to viewers.
-- The server currently sends **nothing back** to sensors over `/ingest`.
-- The server does NOT (yet) return tracks, fused tracks, or alerts to sensors.
-  [reserved: future — no return channel is defined.]
+- The server validates every message and keeps, per source, the latest
+  picture and status and the recent measurements.
+- Today it forwards pictures, detections, plots and status to viewers as
+  received. `hello` and `pose` stay on the server.
+- The server sends **nothing back** to sensors over `/ingest`: no
+  acknowledgement, no tracks, no alerts.
 
 ## 7. Conformance — worked example + checklist
 
 *What turns this spec into something an integrator can verify.*
 
 ### Minimal valid sensor session
-[elaborate later: a concrete step-by-step — connect → hello → N×(frame +
-detection) → periodic status → disconnect — with example message payloads
-drawn from PROTOCOL.md.]
+The synthetic sensors in `tools/` are the worked examples, one per kind; the
+tests run them against the real server:
+
+    python tools/fake_camera.py cam_a      # a camera that does not move
+    python tools/fake_radar.py radar_1     # names ins_1 as its pose_source
+    python tools/fake_ins.py ins_1
+
+Each is a whole session: connect, `hello`, then its messages at a steady
+rate. To check a real sensor, `GET /healthz` lists every `source_id` with the
+seconds since its last valid message, and the server's log names each
+dropped message.
 
 ### Integration checklist
+Every sensor:
 - [ ] Connects to `/ingest` over WebSocket
-- [ ] Sends `hello` first, with `source_id` + `sensor` optics
-- [ ] bboxes in `orig_size` coordinate space, origin top-left
-- [ ] `orig_size` / `sent_size` / `frame_size` reported truthfully
+- [ ] Sends `hello` first, on every connect, with `source_id`, `kind`, `sigma`
 - [ ] `ts` = capture time, Unix seconds, clock synced externally
-- [ ] preview encoded (JPEG), `payload_kind` truthful
-- [ ] frames sent as binary frames, detection/status/hello as text
-- [ ] stable unique `source_id`; `track_id` (if sent) unique within source
+- [ ] every `sigma` an honest 1σ: larger when degraded, value left out when
+      in doubt
+- [ ] stable unique `source_id`
+- [ ] messages with a payload sent as binary frames, all others as text
 - [ ] tolerates dropped malformed messages; reconnects + re-hellos
 - [ ] does not assume any server→sensor return data
+
+A camera or a radar, also:
+- [ ] `hello` declares `frame`; its angles are measured in it
+- [ ] riding with an INS: `pose_source` is that INS's `source_id`, and
+      `mount` is declared
+- [ ] not moving: surveyed position and orientation given to the server's
+      operator
+
+A camera, also:
+- [ ] `hello` declares picture size and field of view
+- [ ] `pan_deg` and `tilt_deg` with each `detection` (0 and 0 if it cannot
+      move)
+- [ ] bboxes in `orig_size` coordinate space, origin top-left
+- [ ] `orig_size` / `sent_size` / `frame_size` reported truthfully
+- [ ] preview encoded (JPEG), `payload_kind` truthful
+- [ ] `track_id` (if sent) unique within source
+
+A radar, also:
+- [ ] sends plots, not its own tracks
+
+An INS, also:
+- [ ] sends `pose` 50 to 100 times a second, leaving out any value it cannot
+      vouch for
 
 ---
 
 ## Appendix: per-sensor annex template (fill one per real sensor)
 
 *The ICD above is sensor-INDEPENDENT. Each concrete sensor gets a short annex
-instantiating it. Not filled in now — this is the template.*
+instantiating it. Not filled in now — this is the template. Do not write a
+real position in an annex: a surveyed pose goes to the server's operator
+(§5).*
 
-- **Sensor name / kind:** (e.g. IR camera, radar)
+- **Sensor name / kind:** (e.g. IR camera, radar, INS)
 - **`source_id`:** the stable id this sensor uses
-- **`sensor` info sent in hello:** kind, hardware_model, frame_width_px,
-  frame_height_px, hfov_deg, vfov_deg
-- **Native resolution / `orig_size`:**
-- **Preview encoding / typical `sent_size`:**
-- **Detection classes it emits (`cls` vocabulary):**
+- **`sensor` info sent in hello:** kind, hardware_model, `frame`, and `sigma`
+  with where each figure comes from (datasheet, measured)
+- **Pose:** `pose_source` and `mount`, or "does not move"
+- **Camera only:** picture size and field of view; native resolution /
+  `orig_size`; preview encoding / typical `sent_size`; detection classes
+  (`cls` vocabulary)
 - **Status fields it populates:**
 - **Known quirks / deviations:**
