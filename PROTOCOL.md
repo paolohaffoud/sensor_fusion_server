@@ -150,7 +150,7 @@ Each message carries the envelope fields from §4 plus the type-specific fields 
 
 ### 5.1 `hello`
 
-Sent once, immediately after connecting, to identify the source. Carries no binary payload. Send as a **text** WebSocket frame.
+Sent first, on every connection, to identify the source. Carries no binary payload. Send as a **text** WebSocket frame.
 
 **`processor`** — string, optional.
 Human-readable name of the edge pipeline, e.g. `"ir-pipeline"`.
@@ -476,7 +476,7 @@ Correlating tracks *across* sources (e.g., recognising that `cam_fwd/track-7` an
 
 ### Registration
 
-A sensor should send a `hello` (§5.1) on connect, declaring its `source_id` and, where known, its `sensor` properties. This allows the server to associate optical parameters with the source without per-sensor server-side configuration.
+A sensor must send a `hello` (§5.1) first on every connection, declaring its `source_id` and its `sensor` properties. Without it the server still stores and forwards the sensor's messages, but cannot place its measurements in the world.
 
 ### Connection model
 
