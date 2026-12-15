@@ -1,7 +1,8 @@
 # Sensor Integration ICD — Sensor Fusion Server
 
 **Interface Control Document — sensor edge unit ↔ C2 server**
-Status: v0 (draft). Audience: integrator building a sensor's edge processing.
+Status: v0 (draft). Audience: integrator building the edge processing of a
+camera, a radar or an INS.
 Companion: this document references `PROTOCOL.md` (the wire/message spec) for
 all byte-level detail and does not duplicate it.
 
@@ -19,15 +20,22 @@ all byte-level detail and does not duplicate it.
 
 - The server is **sensor-agnostic**: it ingests a common message contract, not
   raw sensor output. Any sensor that speaks the contract participates.
-- A sensor does **edge processing** and transmits **candidates** (per-frame
-  detections) plus a **preview image** and **status** — NOT raw sensor data.
-  [elaborate later: bandwidth (~30 Mbps link) forbids raw; detection must run
-  at the edge; the server does not see full-rate raw frames.]
+- A sensor does **edge processing** and transmits **measurements**, NOT raw
+  sensor data: the link is too narrow for raw data, so detection runs at the
+  edge. Three kinds are specified:
+  - a **camera** sends per-frame detections, a preview image and status;
+  - a **radar** sends plots, not its own tracks;
+  - an **INS** sends the pose of the platform it is fixed to.
 - Each sensor is an independent **source**, identified by a `source_id`. The
-  server keys all state by source. [elaborate later: multi-sensor + fusion.]
-- The server currently **receives, stores, and displays** candidates. It does
-  NOT yet do server-side tracking, fusion, or alerting — those are deferred.
-  A sensor MUST NOT assume the server tracks or fuses. [reserved: §7 / future.]
+  server keys all state by source.
+- Fusion needs every measurement **placed in the world, with a known
+  uncertainty**. Every sensor therefore declares its 1σ uncertainty; a camera
+  or a radar also declares the frame of its angles and the INS it rides with,
+  if any. The server holds the pose of a sensor that does not move
+  (`PROTOCOL.md` §5.1).
+- The server currently **validates, stores and forwards**. It does NOT yet
+  place measurements in the world, track, fuse or alert. A sensor MUST NOT
+  assume it does.
 
 ## 2. Edge-side responsibilities — what the sensor MUST produce
 
