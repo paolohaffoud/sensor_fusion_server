@@ -108,6 +108,7 @@ def test_camera_radar_and_ins_are_ingested_side_by_side(rig):
             cam_s, radar_s, ins_s = (store.get(s) for s in ("cam_a", "radar_1", "ins_1"))
             assert (cam_s.info.kind, radar_s.info.kind, ins_s.info.kind) == ("camera", "radar", "ins")
             assert radar_s.info.pose_source == "ins_1"
+            assert (cam_s.info.frame, cam_s.latest_detection["pan_deg"]) == ("sensor", 0.0)
             assert {d["type"] for d in cam_s.recent_detections} == {"detection"}
             assert {d["type"] for d in radar_s.recent_detections} == {"radar_plots"}
             assert {p.source_id for p in ins_s.poses} == {"ins_1"}

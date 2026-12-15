@@ -18,6 +18,11 @@ POSE = {"type": "pose", "ts": 1796967001.12, "source_id": "ins_1",
         "lat_deg": 12.345678, "lon_deg": -45.678901, "alt_m": 12.4,
         "heading_deg": 87.35, "pitch_deg": -1.20, "roll_deg": 4.85,
         "velocity_ned_mps": [0.4, 6.1, 0.1], "source": "gnss"}
+# the PROTOCOL.md §5.3 example
+DETECTION = {"type": "detection", "ts": 1781856285.5, "frame_id": 47,
+             "frame_size": [1280, 1024], "pan_deg": 31.5, "tilt_deg": 4.0,
+             "detections": [{"track_id": "track-112", "bbox": [640, 512, 24, 18],
+                             "score": 0.91, "cls": "uav"}]}
 
 
 def ingest(message):
@@ -83,3 +88,8 @@ def test_poses_are_stored_and_not_forwarded():
 
 def test_pose_with_impossible_latitude_is_dropped():
     assert ingest({**POSE, "lat_deg": 123.0}).get("ins_1") is None
+
+
+def test_detection_with_bad_pan_or_sigma_is_dropped():
+    for bad in ({"pan_deg": "left"}, {"sigma": {"pan_deg": -0.1}}):
+        assert ingest({**DETECTION, **bad}).get("default") is None

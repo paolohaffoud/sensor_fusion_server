@@ -37,6 +37,7 @@ def ticks(source_id, rate=10):
             encode_binary_frame({**head, "type": "frame", "frame_id": n,
                                  "orig_size": ORIG, "sent_size": SENT}, jpeg.getvalue()),
             json.dumps({**head, "type": "detection", "frame_id": n, "frame_size": ORIG,
+                        "pan_deg": 0.0, "tilt_deg": 0.0,   # a camera that cannot move
                         "detections": [{"track_id": "t1", "bbox": [x, y, *BOX],
                                         "score": 0.9, "cls": "uav"}]}),
         ]
@@ -44,7 +45,8 @@ def ticks(source_id, rate=10):
             batch.insert(0, json.dumps({
                 **head, "type": "hello", "processor": "fake_camera",
                 "sensor": {"kind": "camera", "frame_width_px": ORIG[0],
-                           "frame_height_px": ORIG[1], "hfov_deg": 44.0, "vfov_deg": 35.2}}))
+                           "frame_height_px": ORIG[1], "hfov_deg": 44.0, "vfov_deg": 35.2,
+                           "frame": "sensor", "sigma": {"pan_deg": 0.05, "tilt_deg": 0.05}}}))
         if n % rate == 0:
             batch.append(json.dumps({
                 **head, "type": "status", "camera": {"online": True},

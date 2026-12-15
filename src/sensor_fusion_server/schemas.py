@@ -29,6 +29,11 @@ class DetectionMessage(BaseModel):
     frame_id:   int
     ts:         float
     frame_size: Tuple[int, int]
+    pan_deg:    Optional[float]      = None  # where the camera pointed, in its declared frame
+    tilt_deg:   Optional[float]      = None
+    hfov_deg:   Optional[float]      = None  # when zoomed: overrides the hello's
+    vfov_deg:   Optional[float]      = None
+    sigma:      Optional[Sigma]      = None  # of pan and tilt: overrides the hello's
     detections: List[Detection]
 
 class Plot(BaseModel):
