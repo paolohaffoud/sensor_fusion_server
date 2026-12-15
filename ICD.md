@@ -42,18 +42,31 @@ all byte-level detail and does not duplicate it.
 *The division of labour: what the sensor is obligated to do before it can emit
 a valid message.*
 
-The edge unit is responsible for:
-- Detection/perception on the sensor stream → per-frame **candidates**.
+Every edge unit MUST:
+- Timestamp at **capture time**, not transmit time: fusion aligns sensors in
+  time by `ts`.
+- Declare itself in `hello` on connect, then send its measurements:
+
+| | Camera | Radar | INS |
+|---|---|---|---|
+| Declares in `hello` | `kind`, picture size, field of view, `frame`, `sigma` | `kind`, `frame`, `sigma` | `kind`, `sigma` |
+| Also, riding with an INS | `pose_source`, `mount` | `pose_source`, `mount` | — |
+| Sends | `frame` and `detection` | `radar_plots` | `pose` |
+| `PROTOCOL.md` | §5.1 to §5.3 | §5.1, §5.6 | §5.1, §5.7 |
+
+`status` (`PROTOCOL.md` §5.4) is OPTIONAL for all three: the server knows a
+sensor is alive from its messages arriving.
+
+A camera's edge unit is also responsible for:
+- Detection on the picture stream → per-frame **candidates**.
 - Bounding boxes in the **original captured frame's pixel coordinate space**
-  (`orig_size`), origin top-left. [elaborate later: why — downstream scaling.]
+  (`orig_size`), origin top-left: the picture may be sent smaller, the boxes
+  must not depend on that.
 - A preview image per frame (encoded, e.g. JPEG), sized `sent_size`, for human
   display only — NOT a scientific data product.
-- Timestamping at **capture time**, not transmit time. [elaborate later:
-  latency + cross-sensor fusion depend on this.]
-- Declaring its own identity and optics on connect (see §3, §4 `hello`).
+- Where the camera pointed (`pan_deg`, `tilt_deg`), with each `detection`.
 - Assigning a `track_id` to detections IS OPTIONAL — a per-frame candidate id
-  hint at most; the server does not depend on it. [reserved: server-side
-  tracking, future.]
+  hint at most; the server does not depend on it.
 
 ## 3. Connection lifecycle — how a sensor joins and behaves
 
