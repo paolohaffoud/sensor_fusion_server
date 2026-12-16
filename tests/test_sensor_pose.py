@@ -1,10 +1,14 @@
+import json
 import math
 from collections import deque
+from pathlib import Path
 
 import pytest
 
+from sensor_fusion_server.app import create_app
+from sensor_fusion_server.config import Settings
 from sensor_fusion_server.schemas import Mount, PoseMessage
-from sensor_fusion_server.sensor_pose import NotYet, ins_pose_at, riding_pose
+from sensor_fusion_server.sensor_pose import NotYet, ins_pose_at, read_site, riding_pose
 
 SIGMA = {"position_m": 1.5, "alt_m": 2.5, "heading_deg": 0.1,
          "pitch_deg": 0.02, "roll_deg": 0.02, "velocity_mps": 0.05}
@@ -130,3 +134,41 @@ def test_no_mount_or_no_pose_of_the_ins_gives_no_pose():
     assert riding_pose("radar_1", Mount(), [A, B], SIGMA, 9.9) is None
     with pytest.raises(NotYet):
         riding_pose("radar_1", Mount(), [A, B], SIGMA, 10.2)
+
+
+ENTRY = {"lat_deg": 12.345, "lon_deg": -45.678, "alt_m": 31.0, "heading_deg": 140.0,
+         "sigma": {"position_m": 0.5, "alt_m": 0.5, "heading_deg": 0.5}}
+NO_LON = {k: v for k, v in ENTRY.items() if k != "lon_deg"}
+
+
+def site_file(tmp_path, content):
+    path = tmp_path / "site.json"
+    path.write_text(content if isinstance(content, str) else json.dumps(content))
+    return path
+
+
+def test_site_file_is_read(tmp_path):
+    entry = read_site(site_file(tmp_path, {"cam_a": ENTRY}))["cam_a"]
+    assert (entry.lat_deg, entry.heading_deg, entry.pitch_deg) == (12.345, 140.0, None)
+    assert entry.sigma["heading_deg"] == 0.5
+    assert "cam_a" in read_site(Path(__file__).parent.parent / "site.example.json")
+
+
+@pytest.mark.parametrize("content, fault", [
+    ("{", "Expecting"),                                                  # not JSON
+    ('{"cam_a": {}, "cam_a": {}}', "given twice"),
+    ({"cam_a": {**ENTRY, "headin_deg": 140.0}}, "cam_a: headin_deg"),    # unknown field
+    ({"cam_a": {**ENTRY, "roll_deg": 0.0}}, "cam_a: .*sigma must have"),   # a value without its sigma
+    ({"cam_a": NO_LON}, "cam_a: .*only come together"),
+])
+def test_site_file_with_a_fault_is_refused(tmp_path, content, fault):
+    with pytest.raises(ValueError, match=fault):
+        read_site(site_file(tmp_path, content))
+
+
+def test_server_reads_the_site_file_at_start(tmp_path):
+    assert create_app(Settings()).state.site == {}                       # not set: no site file
+    path = site_file(tmp_path, {"cam_a": ENTRY})
+    assert create_app(Settings(site_file=path)).state.site["cam_a"].alt_m == 31.0
+    with pytest.raises(ValueError, match="site file"):
+        create_app(Settings(site_file=tmp_path / "missing.json"))        # a fault stops the start

@@ -1,12 +1,14 @@
 """The pose of a sensor at a time (SENSOR_POSE.md)."""
 from __future__ import annotations
 
+import json
 from bisect import bisect_left
 from math import asin, atan2, cos, degrees, hypot, radians, sin, sqrt
+from pathlib import Path
 from typing import Dict, Literal, Optional, Sequence, Tuple
 
 import numpy as np
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, model_validator
 
 from .schemas import Mount, PoseMessage, Sigma
 
@@ -139,3 +141,47 @@ def riding_pose(source_id: str, mount: Optional[Mount], poses: Sequence[PoseMess
             values["velocity_ned_mps"] = tuple(velocity.tolist())
             sigma["velocity_mps"] = ins.sigma["velocity_mps"]
     return SensorPose(source_id=source_id, ts=ins.ts, sigma=sigma, origin="ins", **values)
+
+
+class SiteEntry(BaseModel):
+    """The pose of a sensor that does not move, as surveyed (§4)."""
+    model_config = ConfigDict(extra="forbid")
+    lat_deg:     Optional[float] = Field(default=None, ge=-90, le=90)
+    lon_deg:     Optional[float] = Field(default=None, ge=-180, le=180)
+    alt_m:       Optional[float] = None
+    heading_deg: Optional[float] = None
+    pitch_deg:   Optional[float] = None
+    roll_deg:    Optional[float] = None
+    sigma:       Sigma = {}
+
+    @model_validator(mode="after")
+    def _complete(self):
+        if (self.lat_deg is None) != (self.lon_deg is None):
+            raise ValueError("lat_deg and lon_deg only come together")
+        # an entry has no velocity, so never its key
+        given = sorted(key for key, names in VALUES.items()
+                       if getattr(self, names[0], None) is not None)
+        if sorted(self.sigma) != given:
+            raise ValueError(f"sigma must have the keys {given} and no other")
+        return self
+
+
+def _no_repeat(pairs):
+    """A JSON object as a dict; a name given twice is a fault, not the last one winning."""
+    names = [name for name, _ in pairs]
+    twice = sorted({name for name in names if names.count(name) > 1})
+    if twice:
+        raise ValueError(f"given twice: {twice}")
+    return dict(pairs)
+
+
+def read_site(path: Path) -> Dict[str, SiteEntry]:
+    """The entries of the site file, by source_id (§4). Any fault raises ValueError."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_no_repeat)
+        return TypeAdapter(Dict[str, SiteEntry]).validate_python(data)
+    except ValidationError as exc:   # name the entry and the field, not the value
+        fault = "; ".join(": ".join(map(str, (*e["loc"], e["msg"]))) for e in exc.errors())
+    except (OSError, ValueError) as exc:
+        fault = str(exc)
+    raise ValueError(f"site file {path}: {fault}")

@@ -1,0 +1,12 @@
+{
+  "cam_a": {
+    "lat_deg": 12.345000, "lon_deg": -45.678000, "alt_m": 31.0,
+    "heading_deg": 140.0, "pitch_deg": 0.0, "roll_deg": 0.0,
+    "sigma": {"position_m": 0.5, "alt_m": 0.5, "heading_deg": 0.5,
+              "pitch_deg": 0.2, "roll_deg": 0.2}
+  },
+  "cam_b": {
+    "lat_deg": 12.346000, "lon_deg": -45.677000, "alt_m": 28.0,
+    "sigma": {"position_m": 1.0, "alt_m": 1.0}
+  }
+}

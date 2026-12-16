@@ -21,7 +21,9 @@ picture and detections. Start a second one with another id.
 `tools/fake_radar.py radar_1` and `tools/fake_ins.py ins_1` do the same for a
 radar and its INS.
 
-Settings (environment): `C2_HOST`, `C2_PORT`, `C2_VIEWER_QUEUE_MAX`, `C2_ALERTS_DIR`.
+Settings (environment): `C2_HOST`, `C2_PORT`, `C2_VIEWER_QUEUE_MAX`, `C2_ALERTS_DIR`,
+`C2_SITE_FILE` (the poses of the sensors that do not move; see
+`site.example.json` and `SENSOR_POSE.md` §4).
 
 ## Documents
 
