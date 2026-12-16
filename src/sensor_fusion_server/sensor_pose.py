@@ -45,17 +45,24 @@ def _arc(a: float, b: float, w: float) -> float:
     return (x + 180) % 360 - 180
 
 
-def ins_pose_at(poses: Sequence[PoseMessage], hello_sigma: Optional[Sigma],
-                t: float) -> Optional[SensorPose]:
-    """The pose of an INS at time t, from its messages in time order (§2)."""
+def _around(poses: Sequence[PoseMessage], t: float) -> Optional[Tuple[PoseMessage, PoseMessage]]:
+    """The two messages of an INS around time t, if they give a pose at t (§2)."""
     if not poses or t <= poses[0].ts:
         return None
     if t > poses[-1].ts:
         raise NotYet
     i = bisect_left(poses, t, key=lambda p: p.ts)   # first message at or after t
     a, b = poses[i - 1], poses[i]
-    if b.ts - a.ts > MAX_GAP_S:
+    return (a, b) if b.ts - a.ts <= MAX_GAP_S else None
+
+
+def ins_pose_at(poses: Sequence[PoseMessage], hello_sigma: Optional[Sigma],
+                t: float) -> Optional[SensorPose]:
+    """The pose of an INS at time t, from its messages in time order (§2)."""
+    around = _around(poses, t)
+    if around is None:
         return None
+    a, b = around
     w = (t - a.ts) / (b.ts - a.ts)
     # a message's sigma overrides the hello's, key by key
     sa, sb = ({**(hello_sigma or {}), **(p.sigma or {})} for p in (a, b))
@@ -88,11 +95,14 @@ def _rotation(yaw_deg: float, pitch_deg: float, roll_deg: float) -> np.ndarray:
     return np.array(yaw) @ pitch @ roll
 
 
-def riding_pose(source_id: str, mount: Optional[Mount],
-                ins: Optional[SensorPose]) -> Optional[SensorPose]:
-    """The pose of a sensor, from its mount and the pose of its INS (§3).
-    Position, orientation and their sigma; no velocity."""
-    if mount is None or ins is None:
+def riding_pose(source_id: str, mount: Optional[Mount], poses: Sequence[PoseMessage],
+                hello_sigma: Optional[Sigma], t: float) -> Optional[SensorPose]:
+    """The pose at time t of a sensor, from its mount and its INS (§3).
+    poses and hello_sigma are the INS's, as for ins_pose_at."""
+    if mount is None:
+        return None
+    ins = ins_pose_at(poses, hello_sigma, t)
+    if ins is None:
         return None
     values, sigma = {}, {}
     offset = np.array(mount.offset_m)
@@ -119,4 +129,13 @@ def riding_pose(source_id: str, mount: Optional[Mount],
         if ins.alt_m is not None:
             values["alt_m"] = ins.alt_m - down
             sigma["alt_m"] = hypot(ins.sigma["alt_m"], added)
+        if ins.velocity_ned_mps is not None:
+            velocity = np.array(ins.velocity_ned_mps)
+            if offset.any():   # the offset's own motion, between the two messages around t
+                a, b = _around(poses, t)
+                turn = (_rotation(b.heading_deg, b.pitch_deg, b.roll_deg)
+                        - _rotation(a.heading_deg, a.pitch_deg, a.roll_deg))
+                velocity += turn @ offset / (b.ts - a.ts)
+            values["velocity_ned_mps"] = tuple(velocity.tolist())
+            sigma["velocity_mps"] = ins.sigma["velocity_mps"]
     return SensorPose(source_id=source_id, ts=ins.ts, sigma=sigma, origin="ins", **values)
