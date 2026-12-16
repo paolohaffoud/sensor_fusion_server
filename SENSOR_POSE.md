@@ -139,3 +139,39 @@ Keeping it out of the repository:
 - The real file holds real positions and is never committed: `site.json` is
   in `.gitignore`.
 - The repository carries `site.example.json`, with invented values.
+
+## 5. What viewers get
+
+Once a second the server sends viewers one message with the pose of every
+sensor it knows: every source it has heard from and every entry of the site
+file.
+
+    {"type": "sensor_poses", "ts": 1796967002.0,
+     "sensors": [
+       {"source_id": "radar_1", "ts": 1796967001.98, "age_s": 0.03,
+        "lat_deg": 12.345660, "lon_deg": -45.678890, "alt_m": 16.9,
+        "heading_deg": 87.4, "pitch_deg": -1.2, "roll_deg": 4.9,
+        "velocity_ned_mps": [0.5, 6.1, 0.1],
+        "sigma": {"position_m": 1.5, "alt_m": 2.5, "heading_deg": 0.1,
+                  "pitch_deg": 0.02, "roll_deg": 0.02, "velocity_mps": 0.05},
+        "origin": "ins"},
+       {"source_id": "cam_b"}]}
+
+- Each entry is a pose of §1. For an INS and a sensor riding with one, it is
+  the pose at the time of the INS's newest message; for a sensor of the site
+  file, at the message's `ts`.
+- `age_s` is how long ago that INS message arrived, on the server's clock; 0
+  for a sensor of the site file. An INS that falls silent keeps its last
+  pose, growing older: the viewer decides when to show it as stale.
+- A sensor without a pose is listed with its `source_id` alone: connected but
+  not placed is a fault the operator should see.
+- An INS is listed like any sensor: it shows where the platform is. Its
+  `pose` messages are still not forwarded.
+- A sensor of the site file is listed before it has connected. Whether a
+  sensor is alive is told by `last_seen`, not by its pose.
+- One message, not one per sensor: a viewer's queue holds 8 messages, and a
+  burst of one per sensor would push out pictures, or its own first entries.
+- A viewer that connects late needs nothing more: the next message is at most
+  a second away.
+- The pose is for showing where a sensor is. A viewer does not place
+  measurements with it: the server does that, at each measurement's time.
