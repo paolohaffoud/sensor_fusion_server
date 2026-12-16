@@ -1,9 +1,10 @@
+import math
 from collections import deque
 
 import pytest
 
-from sensor_fusion_server.schemas import PoseMessage
-from sensor_fusion_server.sensor_pose import NotYet, ins_pose_at
+from sensor_fusion_server.schemas import Mount, PoseMessage
+from sensor_fusion_server.sensor_pose import NotYet, SensorPose, ins_pose_at, riding_pose
 
 SIGMA = {"position_m": 1.5, "alt_m": 2.5, "heading_deg": 0.1,
          "pitch_deg": 0.02, "roll_deg": 0.02, "velocity_mps": 0.05}
@@ -60,3 +61,58 @@ def test_no_pose():
     late = msg(10.5, roll_deg=0.0)
     assert ins_pose_at([A, late], SIGMA, 10.2) is None      # a hole of 0.5 s
     assert ins_pose_at([], SIGMA, 10.0) is None             # no message at all
+
+
+def riding(mount, **ins):
+    """The pose of a sensor on an INS that is on the equator, level and heading
+    North, unless told otherwise."""
+    ins = {"lat_deg": 0.0, "lon_deg": -45.0, "alt_m": 10.0, "heading_deg": 0.0,
+           "pitch_deg": 0.0, "roll_deg": 0.0, "sigma": SIGMA, **ins}
+    return riding_pose("radar_1", Mount(**mount),
+                       SensorPose(source_id="ins_1", ts=10.0, origin="ins", **ins))
+
+
+def test_zero_mount_gives_the_pose_of_the_ins():
+    pose = riding({}, heading_deg=87.0, pitch_deg=-1.2, roll_deg=4.9)
+    assert (pose.source_id, pose.ts, pose.origin) == ("radar_1", 10.0, "ins")
+    assert (pose.lat_deg, pose.lon_deg, pose.alt_m) == (0.0, -45.0, 10.0)
+    assert (pose.heading_deg, pose.pitch_deg, pose.roll_deg) == pytest.approx((87.0, -1.2, 4.9))
+    assert pose.sigma == {k: v for k, v in SIGMA.items() if k != "velocity_mps"}
+    assert pose.velocity_ned_mps is None
+
+
+def test_offset_is_turned_by_the_ins():
+    # on the equator a degree is 111 319.5 m eastwards and 110 574.3 m northwards
+    pose = riding({"offset_m": [100.0, 50.0, 0.0]}, heading_deg=90.0)
+    assert (pose.lon_deg + 45.0) * 111319.5 == pytest.approx(100.0, abs=0.001)   # forward is east
+    assert pose.lat_deg * 110574.3 == pytest.approx(-50.0, abs=0.001)            # right is south
+    pose = riding({"offset_m": [0.0, 0.0, -4.5]}, roll_deg=90.0)   # a mast, right side fully down
+    assert (pose.lon_deg + 45.0) * 111319.5 == pytest.approx(4.5, abs=0.001)     # its top is to the right
+    assert pose.alt_m == pytest.approx(10.0)                                     # and no higher
+
+
+def test_mount_yaw_turns_roll_into_pitch():
+    # a sensor looking to the right of a platform whose right side is down looks down
+    pose = riding({"yaw_deg": 90.0}, roll_deg=10.0)
+    assert (pose.heading_deg, pose.pitch_deg, pose.roll_deg) == pytest.approx((90.0, -10.0, 0.0), abs=1e-9)
+
+
+def test_sigma_of_a_sensor_on_an_ins():
+    wide = {**SIGMA, "heading_deg": 2.0, "roll_deg": 0.05}
+    sigma = riding({"offset_m": [3.0, 0.0, -4.0]}, sigma=wide).sigma   # 5 m from the INS
+    added = 5.0 * math.radians(2.0)                                    # 0.17 m
+    assert sigma["position_m"] == pytest.approx(math.hypot(1.5, added))
+    assert sigma["alt_m"] == pytest.approx(math.hypot(2.5, added))
+    assert (sigma["heading_deg"], sigma["pitch_deg"], sigma["roll_deg"]) == (2.0, 0.05, 0.05)
+
+
+def test_value_whose_needs_are_not_met_is_left_out():
+    pose = riding({}, pitch_deg=None)                             # no offset: the position stands
+    assert pose.lat_deg == 0.0 and pose.heading_deg is None and "heading_deg" not in pose.sigma
+    pose = riding({"offset_m": [2.0, 0.0, -4.5]}, pitch_deg=None)   # the offset cannot be turned
+    assert pose.lat_deg is None and pose.alt_m is None and pose.sigma == {}
+
+
+def test_no_mount_or_no_pose_of_the_ins_gives_no_pose():
+    assert riding_pose("radar_1", None, riding({})) is None
+    assert riding_pose("radar_1", Mount(), None) is None

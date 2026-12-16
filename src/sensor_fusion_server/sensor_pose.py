@@ -2,13 +2,16 @@
 from __future__ import annotations
 
 from bisect import bisect_left
+from math import asin, atan2, cos, degrees, hypot, radians, sin, sqrt
 from typing import Dict, Literal, Optional, Sequence, Tuple
 
+import numpy as np
 from pydantic import BaseModel
 
-from .schemas import PoseMessage, Sigma
+from .schemas import Mount, PoseMessage, Sigma
 
 MAX_GAP_S = 0.2   # no pose across a longer hole in an INS's messages
+EARTH_A, EARTH_E2 = 6378137.0, 0.00669437999014   # WGS84: equatorial radius in m, eccentricity squared
 
 # each sigma key, and the values it is the uncertainty of
 VALUES = {"position_m": ("lat_deg", "lon_deg"), "alt_m": ("alt_m",),
@@ -73,3 +76,47 @@ def ins_pose_at(poses: Sequence[PoseMessage], hello_sigma: Optional[Sigma],
     if "heading_deg" in values:
         values["heading_deg"] %= 360
     return SensorPose(source_id=a.source_id, ts=t, sigma=sigma, origin="ins", **values)
+
+
+def _rotation(yaw_deg: float, pitch_deg: float, roll_deg: float) -> np.ndarray:
+    """Takes a vector from axes that were yawed, then pitched, then rolled, to
+    the axes they started from. Axes are forward, right, down."""
+    y, p, r = np.radians((yaw_deg, pitch_deg, roll_deg))
+    yaw = [[cos(y), -sin(y), 0], [sin(y), cos(y), 0], [0, 0, 1]]
+    pitch = [[cos(p), 0, sin(p)], [0, 1, 0], [-sin(p), 0, cos(p)]]
+    roll = [[1, 0, 0], [0, cos(r), -sin(r)], [0, sin(r), cos(r)]]
+    return np.array(yaw) @ pitch @ roll
+
+
+def riding_pose(source_id: str, mount: Optional[Mount],
+                ins: Optional[SensorPose]) -> Optional[SensorPose]:
+    """The pose of a sensor, from its mount and the pose of its INS (§3).
+    Position, orientation and their sigma; no velocity."""
+    if mount is None or ins is None:
+        return None
+    values, sigma = {}, {}
+    offset = np.array(mount.offset_m)
+    north = east = down = added = 0.0   # the offset, turned; what it adds to sigma
+    angles = (ins.heading_deg, ins.pitch_deg, ins.roll_deg)
+    if None not in angles:
+        to_ned = _rotation(*angles)   # from the INS's axes to north, east, down
+        axes = to_ned @ _rotation(mount.yaw_deg, mount.pitch_deg, mount.roll_deg)   # from the sensor's
+        values.update(heading_deg=degrees(atan2(axes[1, 0], axes[0, 0])) % 360,
+                      pitch_deg=-degrees(asin(max(-1.0, min(1.0, axes[2, 0])))),
+                      roll_deg=degrees(atan2(axes[2, 1], axes[2, 2])))
+        tilt = max(ins.sigma["pitch_deg"], ins.sigma["roll_deg"])
+        sigma.update(heading_deg=ins.sigma["heading_deg"], pitch_deg=tilt, roll_deg=tilt)
+        north, east, down = (to_ned @ offset).tolist()
+        added = hypot(*mount.offset_m) * radians(max(tilt, ins.sigma["heading_deg"]))
+    if None not in angles or not offset.any():   # else the offset cannot be turned
+        if ins.lat_deg is not None:
+            lat = radians(ins.lat_deg)
+            s = 1 - EARTH_E2 * sin(lat) ** 2   # metres to radians on the ellipsoid
+            lon = ins.lon_deg + degrees(east * sqrt(s) / (EARTH_A * cos(lat)))
+            values.update(lat_deg=ins.lat_deg + degrees(north * s ** 1.5 / (EARTH_A * (1 - EARTH_E2))),
+                          lon_deg=(lon + 180) % 360 - 180)
+            sigma["position_m"] = hypot(ins.sigma["position_m"], added)
+        if ins.alt_m is not None:
+            values["alt_m"] = ins.alt_m - down
+            sigma["alt_m"] = hypot(ins.sigma["alt_m"], added)
+    return SensorPose(source_id=source_id, ts=ins.ts, sigma=sigma, origin="ins", **values)
