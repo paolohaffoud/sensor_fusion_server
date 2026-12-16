@@ -89,7 +89,14 @@ def handle_text(state: StateStore, hub: Hub, raw: str) -> None:
         except ValidationError as exc:
             log.warning("ingest: invalid pose dropped: %s", exc)
             return
-        state.get_or_create(pose.source_id).poses.append(pose)   # server's use only: not forwarded
+        src = state.get_or_create(pose.source_id)
+        if src.poses and pose.ts <= src.poses[-1].ts:
+            if pose.ts == src.poses[-1].ts:
+                return   # a repeat
+            log.warning("ingest: clock of %r went back %.3f s: its pose history restarts",
+                        pose.source_id, src.poses[-1].ts - pose.ts)
+            src.poses.clear()   # the older messages are on another time scale
+        src.poses.append(pose)   # server's use only: not forwarded
 
     elif mtype == "status":
         try:

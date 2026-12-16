@@ -93,3 +93,16 @@ def test_pose_with_impossible_latitude_is_dropped():
 def test_detection_with_bad_pan_or_sigma_is_dropped():
     for bad in ({"pan_deg": "left"}, {"sigma": {"pan_deg": -0.1}}):
         assert ingest({**DETECTION, **bad}).get("default") is None
+
+
+def pose_times(*times):
+    """Send one pose per time; return the times of the poses the server kept."""
+    store = StateStore()
+    for ts in times:
+        handle_text(store, Hub(store), json.dumps({**POSE, "ts": ts}))
+    return [p.ts for p in store.get("ins_1").poses]
+
+
+def test_pose_times_must_increase():
+    assert pose_times(1.0, 1.02, 1.02, 1.04) == [1.0, 1.02, 1.04]   # a repeat is dropped
+    assert pose_times(5.0, 5.02, 1.0, 1.02) == [1.0, 1.02]          # clock set back: history restarts

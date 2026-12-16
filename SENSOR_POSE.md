@@ -53,7 +53,9 @@ It gives no pose when:
   passed its time. Viewers ask for the time of the newest message.
 - 0.2 s is a starting value: on the same platform a straight line across it
   is less than 0.1° off.
-- A message whose `ts` is not after the previous one's is dropped.
+- A message with the same `ts` as the previous one is dropped. One with an
+  earlier `ts` means the INS's clock was set back: the server forgets that
+  INS's earlier messages and starts again from it.
 
 Assumed, not checked: every `ts` is on the same time scale. The server does
 not know the difference between two edge clocks; 50 ms of it is 0.6° on that
