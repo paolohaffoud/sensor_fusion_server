@@ -118,9 +118,11 @@ to work but corrupts downstream processing (silent failures).*
   flags: a degraded value is sent with a larger `sigma`, a doubtful one is
   not sent. An understated `sigma` makes fusion trust the sensor too much.
 - **A sensor that does not move** does not send its pose. The integrator
-  gives the server's operator its surveyed position and orientation, and how
-  well each is known, to be recorded under its `source_id`. The format is
-  not defined yet.
+  gives the server's operator its surveyed position (`lat_deg`, `lon_deg`,
+  `alt_m`) and orientation (`heading_deg`, `pitch_deg`, `roll_deg`), each
+  with its 1σ, to be recorded under its `source_id` in the site file
+  (`SENSOR_POSE.md` §4). Heading MUST be from true North, not magnetic, and
+  height above the WGS84 ellipsoid, not above sea level.
 - **Timestamps:** `ts` MUST be capture time, Unix seconds (float), from a
   clock synchronised externally (NTP, PTP or GPS): fusion aligns sensors by
   `ts`, so an error in time becomes an error in position.
