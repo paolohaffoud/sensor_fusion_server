@@ -91,6 +91,14 @@ def test_pose_with_impossible_latitude_is_dropped():
     assert ingest({**POSE, "lat_deg": 123.0}).get("ins_1") is None
 
 
+def test_message_with_nan_or_infinity_is_dropped():
+    for bad in ("NaN", "Infinity", "-Infinity", "1e999"):   # the last: too large for a number
+        store = StateStore()
+        handle_text(store, Hub(store), '{"type": "status", "ts": 1.0, "load": %s}' % bad)
+        assert store.get("default") is None                 # even in a field the server does not read
+    assert ingest({**POSE, "alt_m": float("nan")}).get("ins_1") is None
+
+
 def test_detection_with_bad_pan_or_sigma_is_dropped():
     for bad in ({"pan_deg": "left"}, {"sigma": {"pan_deg": -0.1}}):
         assert ingest({**DETECTION, **bad}).get("default") is None

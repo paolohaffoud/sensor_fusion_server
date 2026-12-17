@@ -28,6 +28,9 @@ proxy or tunnel)
 The rule: if a message has image or other binary data attached, it goes as a
 binary frame; otherwise it goes as a text frame.
 
+**Numbers.** `NaN` and `Infinity` are not JSON: a message that carries one,
+in any field, is dropped whole. A value that is not known is left out.
+
 ## 3. Wire format (binary framing)
 
 Binary WebSocket messages carry a JSON header followed by a binary payload,

@@ -1,5 +1,20 @@
 import json
 import struct
+from math import isfinite
+
+
+def _finite(text):
+    x = float(text)
+    if not isfinite(x):
+        raise ValueError(f"{text} is not a number")
+    return x
+
+
+def loads(text, **options):
+    """json.loads, with NaN, Infinity and a number too large (1e999) as faults:
+    they are not JSON, and a browser refuses a message that has one."""
+    return json.loads(text, parse_float=_finite, parse_constant=_finite, **options)
+
 
 def encode_binary_frame(header, payload):
     bytes_header = json.dumps(header).encode("utf-8")
@@ -21,8 +36,8 @@ def decode_binary_frame(data):
 
     # Case 3: header bytes aren't valid UTF-8 or aren't valid JSON.
     try:
-        header = json.loads(data[4:end].decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        header = loads(data[4:end].decode("utf-8"))
+    except ValueError as exc:
         raise ValueError(f"invalid header JSON: {exc}") from exc
 
     # Case 4: valid JSON, but not an object.

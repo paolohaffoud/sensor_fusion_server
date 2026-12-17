@@ -15,7 +15,6 @@ link), the loop is replaced and the handlers are reused unchanged.
 
 from __future__ import annotations
 
-import json
 import logging
 import time
 from typing import Container
@@ -26,7 +25,7 @@ from pydantic import ValidationError
 from ..auth import authorize_ingest
 from ..hub import Hub
 from ..state import StateStore
-from ..wire import decode_binary_frame
+from ..wire import decode_binary_frame, loads
 from ..schemas import (
     DetectionMessage,
     FrameHeader,
@@ -51,8 +50,8 @@ def handle_text(state: StateStore, hub: Hub, raw: str, site: Container[str] = ()
     PROTOCOL.md), never raised. ``site`` holds the source_ids of the site file.
     """
     try:
-        msg = json.loads(raw)
-    except json.JSONDecodeError as exc:
+        msg = loads(raw)
+    except ValueError as exc:
         log.warning("ingest: dropping non-JSON text message: %s", exc)
         return
     if not isinstance(msg, dict):

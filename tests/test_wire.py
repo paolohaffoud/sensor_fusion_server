@@ -38,6 +38,13 @@ def test_invalid_header_json():
         decode_binary_frame(data)
 
 
+def test_header_with_nan_is_refused():
+    import struct
+    bad = b'{"type": "frame", "ts": NaN}'
+    with pytest.raises(ValueError, match="NaN is not a number"):
+        decode_binary_frame(struct.pack(">I", len(bad)) + bad + b"payload")
+
+
 def test_header_not_an_object():
     import struct
     data = struct.pack(">I", 3) + b"[1]" + b"payload"

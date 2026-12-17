@@ -1,7 +1,6 @@
 """The pose of a sensor at a time (SENSOR_POSE.md)."""
 from __future__ import annotations
 
-import json
 import time
 from bisect import bisect_left
 from math import asin, atan2, cos, degrees, hypot, radians, sin, sqrt
@@ -13,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError,
 
 from .schemas import Mount, PoseMessage, Sigma
 from .state import StateStore
+from .wire import loads
 
 MAX_GAP_S = 0.2   # no pose across a longer hole in an INS's messages
 EARTH_A, EARTH_E2 = 6378137.0, 0.00669437999014   # WGS84: equatorial radius in m, eccentricity squared
@@ -180,7 +180,7 @@ def _no_repeat(pairs):
 def read_site(path: Path) -> Dict[str, SiteEntry]:
     """The entries of the site file, by source_id (§4). Any fault raises ValueError."""
     try:
-        data = json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_no_repeat)
+        data = loads(path.read_text(encoding="utf-8"), object_pairs_hook=_no_repeat)
         return TypeAdapter(Dict[str, SiteEntry]).validate_python(data)
     except ValidationError as exc:   # name the entry and the field, not the value
         fault = "; ".join(": ".join(map(str, (*e["loc"], e["msg"]))) for e in exc.errors())

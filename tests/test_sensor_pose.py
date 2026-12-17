@@ -159,6 +159,7 @@ def test_site_file_is_read(tmp_path):
 
 @pytest.mark.parametrize("content, fault", [
     ("{", "Expecting"),                                                  # not JSON
+    ('{"cam_a": {"alt_m": NaN, "sigma": {"alt_m": 0.5}}}', "NaN is not a number"),
     ('{"cam_a": {}, "cam_a": {}}', "given twice"),
     ({"cam_a": {**ENTRY, "headin_deg": 140.0}}, "cam_a: headin_deg"),    # unknown field
     ({"cam_a": {**ENTRY, "roll_deg": 0.0}}, "cam_a: .*sigma must have"),   # a value without its sigma
