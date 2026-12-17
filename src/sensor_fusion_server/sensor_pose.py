@@ -188,7 +188,9 @@ def read_site(path: Path) -> Dict[str, SiteEntry]:
         return TypeAdapter(Dict[str, SiteEntry]).validate_python(data)
     except ValidationError as exc:   # name the entry and the field, not the value
         fault = "; ".join(": ".join(map(str, (*e["loc"], e["msg"]))) for e in exc.errors())
-    except (OSError, ValueError) as exc:
+    except OSError as exc:
+        fault = exc.strerror   # the reason alone: str(exc) names the path again
+    except ValueError as exc:
         fault = str(exc)
     raise SiteFileError(f"site file {path}: {fault}")
 

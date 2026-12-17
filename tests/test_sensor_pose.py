@@ -181,7 +181,7 @@ def test_server_reads_the_site_file_at_start(tmp_path):
 
 def test_site_file_fault_ends_the_start_in_one_line(tmp_path, monkeypatch):
     monkeypatch.setenv("C2_SITE_FILE", str(tmp_path / "missing.json"))
-    with pytest.raises(SystemExit, match="site file .*No such file"):
+    with pytest.raises(SystemExit, match="site file .*missing.json: No such file or directory$"):
         main()
 
 
