@@ -3,6 +3,7 @@
 import json
 import time
 from itertools import islice
+from pathlib import Path
 
 import anyio
 import pytest
@@ -12,6 +13,7 @@ import fake_camera
 import fake_ins
 import fake_radar
 from sensor_fusion_server.app import create_app
+from sensor_fusion_server.config import Settings
 from sensor_fusion_server.wire import decode_binary_frame
 
 N = 5                      # ticks per sensor while all are connected
@@ -27,7 +29,7 @@ async def receive(stream, timeout=2.0):
 @pytest.fixture
 def rig():
     """The real app with one viewer connected: (client, store, send)."""
-    app = create_app()
+    app = create_app(Settings(poses_period_s=3600))   # no sensor_poses among the forwarded messages
     with TestClient(app) as client, client.websocket_connect("/stream") as viewer:
 
         def send(ws, message):
@@ -125,3 +127,28 @@ def test_camera_radar_and_ins_are_ingested_side_by_side(rig):
         wait_for(lambda: poses() == N + 1)
         assert len(store.get("cam_a").recent_detections) == N + 1
         assert len(store.get("radar_1").recent_detections) == N
+
+
+def test_viewers_get_the_pose_of_every_sensor():
+    example = Path(__file__).parent.parent / "site.example.json"   # cam_a and cam_b
+    app = create_app(Settings(poses_period_s=0.05, site_file=example))
+    with TestClient(app) as client, client.websocket_connect("/stream") as viewer, \
+            client.websocket_connect("/ingest") as ws:
+        ws.send_text(next(fake_radar.ticks("radar_1"))[0])            # its hello: it rides with ins_1
+        ws.send_text(json.dumps({"type": "status", "source_id": "cam_c", "ts": time.time()}))
+        for batch in islice(fake_ins.ticks("ins_1"), 3):
+            for message in batch:
+                ws.send_text(message)
+
+        for _ in range(100):   # until a message has the radar placed
+            got = json.loads(viewer.portal.call(receive, viewer._send_rx)["text"])
+            sensors = {s["source_id"]: s for s in got.get("sensors", [])}
+            if "lat_deg" in sensors.get("radar_1", {}):
+                break
+        assert set(sensors) == {"radar_1", "cam_c", "ins_1", "cam_a", "cam_b"}
+        assert sensors["cam_c"] == {"source_id": "cam_c"}             # heard from, not placed
+        radar, ins, cam_a = (sensors[s] for s in ("radar_1", "ins_1", "cam_a"))
+        assert (radar["origin"], radar["ts"]) == ("ins", ins["ts"])
+        assert radar["alt_m"] == pytest.approx(12.4 + 4.5, abs=0.01)  # 4.5 m above its INS
+        assert 0 <= radar["age_s"] < 2
+        assert (cam_a["origin"], cam_a["age_s"], cam_a["ts"]) == ("site", 0.0, got["ts"])

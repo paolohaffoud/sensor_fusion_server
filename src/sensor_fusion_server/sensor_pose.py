@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import time
 from bisect import bisect_left
 from math import asin, atan2, cos, degrees, hypot, radians, sin, sqrt
 from pathlib import Path
@@ -208,3 +209,20 @@ def pose_at(store: StateStore, site: Dict[str, SiteEntry], source_id: str,
     if state is None:   # never heard from
         return None
     return ins_pose_at(state.poses, info.sigma if info else None, t)   # an INS; else no messages, None
+
+
+def sensor_poses(store: StateStore, site: Dict[str, SiteEntry], now: float) -> dict:
+    """The message for viewers: every sensor known, with its pose if it has one (§5)."""
+    sensors = []
+    for source_id in dict.fromkeys([*(s.source_id for s in store.all_sources()), *site]):
+        state = store.get(source_id)
+        info = state.info if state else None
+        ins = store.get(info.pose_source) if info and info.pose_source else state
+        # with an INS that has sent poses: at its newest message, where nothing is "not yet"
+        pose = pose_at(store, site, source_id, ins.poses[-1].ts if ins and ins.poses else now)
+        entry = {"source_id": source_id}
+        if pose and pose.sigma:   # a value has a sigma: no sigma, no value, not placed
+            age = time.monotonic() - ins.pose_seen if pose.origin == "ins" else 0.0
+            entry = {**pose.model_dump(exclude_none=True), "age_s": age}
+        sensors.append(entry)
+    return {"type": "sensor_poses", "ts": now, "sensors": sensors}

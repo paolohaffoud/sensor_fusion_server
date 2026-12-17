@@ -1,5 +1,6 @@
 import json
 import math
+import time
 from collections import deque
 from pathlib import Path
 
@@ -9,7 +10,7 @@ from sensor_fusion_server.app import create_app
 from sensor_fusion_server.config import Settings
 from sensor_fusion_server.schemas import Mount, PoseMessage, SensorInfo
 from sensor_fusion_server.sensor_pose import (NotYet, SiteEntry, ins_pose_at, pose_at,
-                                              read_site, riding_pose)
+                                              read_site, riding_pose, sensor_poses)
 from sensor_fusion_server.state import StateStore
 
 SIGMA = {"position_m": 1.5, "alt_m": 2.5, "heading_deg": 0.1,
@@ -183,7 +184,9 @@ MAST = Mount(offset_m=(0.0, 0.0, -4.5))
 def heard():
     """A store that has heard from an INS and from a radar that rides with it."""
     store = StateStore()
-    store.register("ins_1", SensorInfo(sigma=SIGMA)).poses.extend([A, B])
+    ins = store.register("ins_1", SensorInfo(sigma=SIGMA))
+    ins.poses.extend([A, B])
+    ins.pose_seen = time.monotonic() - 30   # its newest message arrived 30 s ago
     store.register("radar_1", SensorInfo(pose_source="ins_1", mount=MAST))
     return store
 
@@ -214,3 +217,25 @@ def test_site_entry_of_a_sensor_on_an_ins_is_not_used():
     store = StateStore()                                     # the same radar, its INS not heard from
     store.register("radar_1", SensorInfo(pose_source="ins_1", mount=MAST))
     assert pose_at(store, site, "radar_1", 10.0625) is None
+
+
+def test_viewers_are_told_of_every_sensor_known():
+    store = heard()
+    store.register("cam_b", SensorInfo(kind="ir_camera"))    # heard from, no pose
+    message = sensor_poses(store, SITE, 1000.0)
+    assert (message["type"], message["ts"]) == ("sensor_poses", 1000.0)
+    ins, radar, cam_b, cam_a = message["sensors"]            # as heard from, then the site file's
+    assert cam_b == {"source_id": "cam_b"}
+    assert (ins["ts"], radar["ts"], cam_a["ts"]) == (10.125, 10.125, 1000.0)   # the INS's newest; now
+    assert ins["roll_deg"] == 4.0 and radar["alt_m"] == pytest.approx(12.0 + 4.5, abs=0.02)
+    assert 30 <= ins["age_s"] <= radar["age_s"] < 31         # a silent INS keeps its pose, growing older
+    assert (cam_a["origin"], cam_a["age_s"]) == ("site", 0.0) and "pitch_deg" not in cam_a
+    assert json.loads(json.dumps(message)) == {**message, "sensors": [
+        {**s, "velocity_ned_mps": list(s["velocity_ned_mps"])} if "ts" in s else s
+        for s in message["sensors"]]}
+
+
+def test_pose_without_a_value_is_listed_as_no_pose():
+    store = heard()
+    store.get("ins_1").info = None                           # no hello: no sigma, so no value
+    assert sensor_poses(store, {}, 1000.0)["sensors"] == [{"source_id": "ins_1"}, {"source_id": "radar_1"}]

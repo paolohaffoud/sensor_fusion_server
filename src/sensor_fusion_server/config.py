@@ -10,6 +10,7 @@ class Settings(BaseModel):
     viewer_queue_max: int = 8
     alerts_dir: Path      = Path("alerts_data")
     site_file: Optional[Path] = None   # not set: no site file
+    poses_period_s: float = 1.0        # between two sensor_poses messages to viewers
 
     @classmethod
     def from_env(cls) -> "Settings":

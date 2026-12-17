@@ -20,6 +20,7 @@ class SensorState:
     recent_detections: Deque[dict]          = field(default_factory=lambda: deque(maxlen=1000))
     poses:             Deque[PoseMessage]   = field(default_factory=lambda: deque(maxlen=1000))  # INS history
     last_seen:         float                = field(default_factory=time.monotonic)  # server clock
+    pose_seen:         Optional[float]      = None  # server clock, when the newest pose arrived
 
     @property
     def silent_s(self) -> float:

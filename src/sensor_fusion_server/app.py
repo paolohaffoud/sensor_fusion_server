@@ -1,4 +1,7 @@
+import asyncio
 import logging
+import time
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from pathlib import Path
@@ -6,18 +9,34 @@ from fastapi.staticfiles import StaticFiles
 
 from .config import Settings
 from .hub import Hub
-from .sensor_pose import read_site
+from .sensor_pose import read_site, sensor_poses
 from .state import StateStore
 from .routes import ingest_ws, stream_ws
 
 log = logging.getLogger(__name__)
 
 
+async def send_poses(app: FastAPI, period_s: float) -> None:
+    """Send viewers the pose of every sensor, once a period (SENSOR_POSE.md §5)."""
+    while True:
+        await asyncio.sleep(period_s)
+        try:
+            app.state.hub.broadcast_json(sensor_poses(app.state.store, app.state.site, time.time()))
+        except Exception:   # one fault must not end the task
+            log.exception("sensor_poses not sent")
+
+
 def create_app(settings: Settings | None = None) -> FastAPI:
     if settings is None:
         settings = Settings()
 
-    app = FastAPI()
+    @asynccontextmanager
+    async def lifespan(app):   # runs send_poses while the server runs
+        task = asyncio.create_task(send_poses(app, settings.poses_period_s))
+        yield
+        task.cancel()
+
+    app = FastAPI(lifespan=lifespan)
 
     store = StateStore()
     app.state.store = store

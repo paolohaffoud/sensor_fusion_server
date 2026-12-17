@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from typing import Container
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
@@ -101,6 +102,7 @@ def handle_text(state: StateStore, hub: Hub, raw: str, site: Container[str] = ()
                         pose.source_id, src.poses[-1].ts - pose.ts)
             src.poses.clear()   # the older messages are on another time scale
         src.poses.append(pose)   # server's use only: not forwarded
+        src.pose_seen = time.monotonic()
 
     elif mtype == "status":
         try:
