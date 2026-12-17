@@ -59,7 +59,7 @@ export class Connection {
                 console.warn("connection: unknown binary type", mtype);
             }
         } else {
-            // text: detection, radar_plots, status, or the server's last_seen
+            // text: detection, radar_plots, status, or the server's last_seen and sensor_poses
             const msg = JSON.parse(data);
             const mtype = msg.type;
             if (mtype === "detection") {
@@ -70,6 +70,8 @@ export class Connection {
                 this.emit("status", msg);
             } else if (mtype === "last_seen") {
                 this.emit("last_seen", msg);
+            } else if (mtype === "sensor_poses") {
+                this.emit("sensor_poses", msg);   // nothing shows these yet
             } else {
                 console.warn("connection: unknown text type", mtype);
             }
