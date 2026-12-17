@@ -177,8 +177,12 @@ def _no_repeat(pairs):
     return dict(pairs)
 
 
+class SiteFileError(ValueError):
+    """A fault in the site file, written for the operator: no traceback is needed."""
+
+
 def read_site(path: Path) -> Dict[str, SiteEntry]:
-    """The entries of the site file, by source_id (§4). Any fault raises ValueError."""
+    """The entries of the site file, by source_id (§4). Any fault raises SiteFileError."""
     try:
         data = loads(path.read_text(encoding="utf-8"), object_pairs_hook=_no_repeat)
         return TypeAdapter(Dict[str, SiteEntry]).validate_python(data)
@@ -186,7 +190,7 @@ def read_site(path: Path) -> Dict[str, SiteEntry]:
         fault = "; ".join(": ".join(map(str, (*e["loc"], e["msg"]))) for e in exc.errors())
     except (OSError, ValueError) as exc:
         fault = str(exc)
-    raise ValueError(f"site file {path}: {fault}")
+    raise SiteFileError(f"site file {path}: {fault}")
 
 
 def pose_at(store: StateStore, site: Dict[str, SiteEntry], source_id: str,

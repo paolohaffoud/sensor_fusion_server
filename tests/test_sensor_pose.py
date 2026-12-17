@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from sensor_fusion_server.__main__ import main
 from sensor_fusion_server.app import create_app
 from sensor_fusion_server.config import Settings
 from sensor_fusion_server.schemas import Mount, PoseMessage, SensorInfo
@@ -176,6 +177,12 @@ def test_server_reads_the_site_file_at_start(tmp_path):
     assert create_app(Settings(site_file=path)).state.site["cam_a"].alt_m == 31.0
     with pytest.raises(ValueError, match="site file"):
         create_app(Settings(site_file=tmp_path / "missing.json"))        # a fault stops the start
+
+
+def test_site_file_fault_ends_the_start_in_one_line(tmp_path, monkeypatch):
+    monkeypatch.setenv("C2_SITE_FILE", str(tmp_path / "missing.json"))
+    with pytest.raises(SystemExit, match="site file .*No such file"):
+        main()
 
 
 SITE = {"cam_a": SiteEntry(**ENTRY)}
