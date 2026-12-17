@@ -1,6 +1,7 @@
-# Sensor pose — design
+# Sensor pose
 
-Status: design on paper; nothing here is built. Example values are invented.
+Status: built. Nothing places measurements with it yet. Example values are
+invented.
 
 The server works out, for every sensor and for any time, where the sensor is
 and how it is oriented: its **pose**. Fusion will ask for the pose at each
@@ -132,9 +133,10 @@ Reading it:
 - The setting `C2_SITE_FILE` gives its path. Not set: no site file, and a
   sensor that does not move has no pose.
 - It is read once, at start. A change needs a restart.
-- A fault stops the server at start, by name: file missing, not JSON, unknown
-  field, a value without its `sigma`, `lat_deg` without `lon_deg`. The file
-  is written by hand; a half-read one would fail silently.
+- A fault stops the server at start, by name: file missing, not JSON, a name
+  given twice, unknown field, a value without its `sigma`, a `sigma` without
+  its value, `lat_deg` without `lon_deg`. The file is written by hand; a
+  half-read one would fail silently.
 
 Keeping it out of the repository:
 

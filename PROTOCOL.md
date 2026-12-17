@@ -169,8 +169,9 @@ Declares the sensor's own properties. All sub-fields optional:
 - `frame_width_px` — integer, native sensor width
 - `frame_height_px` — integer, native sensor height
 
-Sub-fields that place a sensor's measurements in the world. The server stores
-them and does not use them yet:
+Sub-fields that place a sensor's measurements in the world. The server works
+out the sensor's pose from `pose_source`, `mount` and an INS's `sigma`
+(`SENSOR_POSE.md`); it stores the others and does not use them yet:
 
 - `frame` — string, **required for a radar and for a camera**. What its
   angles are relative to: `sensor` (its own axes as mounted; for a camera,
@@ -424,17 +425,19 @@ Example, with the `hello` that goes before it:
 
 ### 5.7 `pose`
 
-> The server validates and stores poses; it does not use them yet. Poses are
-> never forwarded to viewers.
+> The server validates and stores poses, and works out the pose of each sensor
+> from them (`SENSOR_POSE.md`). Poses are never forwarded to viewers.
 
 Position, heading and attitude of a platform, from its INS. Carries no binary
 payload. Send as a **text** WebSocket frame, 50 to 100 times a second. The
 INS is a source of its own; sensors name it with `pose_source` in their
 `hello` (§5.1).
 
-The envelope `ts` is the time the pose was valid. The server will interpolate
-the pose to each measurement's time, so an accurate `ts` matters more than a
-high rate.
+The envelope `ts` is the time the pose was valid. The server interpolates
+between two poses, so an accurate `ts` matters more than a high rate. `ts`
+must increase from one pose to the next: a repeat is dropped, and an earlier
+one makes the server forget that INS's poses so far. Two poses more than
+0.2 s apart give no pose between them.
 
 All fields below are optional. A value the INS cannot vouch for is not sent,
 e.g. the heading during alignment.

@@ -4,7 +4,8 @@ UAV-detection command-and-control server.
 Sensors push frames, detections and status over a WebSocket; the server keeps
 per-sensor state and streams it to a live web viewer.
 
-Status: ingest, per-sensor state, the viewer and Docker packaging work.
+Status: ingest, per-sensor state, the sensor pose, the viewer and Docker
+packaging work.
 Authentication, world projection, tracking/fusion and alerting are stubs.
 
 ## Run
@@ -29,7 +30,7 @@ Settings (environment): `C2_HOST`, `C2_PORT`, `C2_VIEWER_QUEUE_MAX`, `C2_ALERTS_
 
 - `PROTOCOL.md` — wire format and messages
 - `ICD.md` — what a sensor must do to connect
-- `SENSOR_POSE.md` — design of the sensor pose (not built)
+- `SENSOR_POSE.md` — the sensor pose: where each sensor is, and how the server works it out
 - `REBUILD_PLAN.md` — design and phase plan; `PHASE*_COMPLETE.md` — notes per phase
 - `BACKLOG.md` — open work
 
