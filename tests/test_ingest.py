@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 from types import SimpleNamespace
 
 from sensor_fusion_server.hub import Hub
@@ -52,7 +53,7 @@ class FakeSocket:
 
 def test_bad_message_does_not_end_the_connection():
     store = StateStore()
-    app = SimpleNamespace(state=SimpleNamespace(store=store, hub=Hub(store)))
+    app = SimpleNamespace(state=SimpleNamespace(store=store, hub=Hub(store), site={}))
     ws = FakeSocket(app, [{"text": '{"n": %s}' % ("1" * 5000)},
                           {"text": '{"type": "status", "ts": 1.0}'}])
     asyncio.run(ingest_ws(ws))
@@ -106,3 +107,12 @@ def pose_times(*times):
 def test_pose_times_must_increase():
     assert pose_times(1.0, 1.02, 1.02, 1.04) == [1.0, 1.02, 1.04]   # a repeat is dropped
     assert pose_times(5.0, 5.02, 1.0, 1.02) == [1.0, 1.02]          # clock set back: history restarts
+
+
+def test_site_entry_of_a_sensor_on_an_ins_is_logged_as_not_used(caplog):
+    store = StateStore()
+    with caplog.at_level(logging.WARNING):
+        handle_text(store, Hub(store), json.dumps(RADAR_HELLO), {"cam_a": None})
+        assert "not used" not in caplog.text                 # no entry for the radar
+        handle_text(store, Hub(store), json.dumps(RADAR_HELLO), {"radar_1": None})
+    assert "'radar_1' names an INS: its site file entry is not used" in caplog.text

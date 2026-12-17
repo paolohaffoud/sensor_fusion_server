@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import logging
+from typing import Container
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 from pydantic import ValidationError
@@ -41,12 +42,12 @@ router = APIRouter()
 MEASUREMENTS = {"detection": DetectionMessage, "radar_plots": RadarPlotsMessage}
 
 
-def handle_text(state: StateStore, hub: Hub, raw: str) -> None:
+def handle_text(state: StateStore, hub: Hub, raw: str, site: Container[str] = ()) -> None:
     """Handle a text (JSON) message: hello / detection / radar_plots / pose / status.
 
     Transport-agnostic: takes a raw JSON string, does everything, returns
     nothing. Malformed or unknown messages are logged and dropped (per
-    PROTOCOL.md), never raised.
+    PROTOCOL.md), never raised. ``site`` holds the source_ids of the site file.
     """
     try:
         msg = json.loads(raw)
@@ -72,6 +73,9 @@ def handle_text(state: StateStore, hub: Hub, raw: str) -> None:
         if info and info.kind == "radar" and not (info.frame and info.sigma):
             log.warning("ingest: radar %r declares no frame or sigma; "
                         "its plots cannot be fused", hello.source_id)
+        if info and info.pose_source and hello.source_id in site:
+            log.warning("ingest: %r names an INS: its site file entry is not used",
+                        hello.source_id)
 
     elif mtype in MEASUREMENTS:
         try:
@@ -152,6 +156,7 @@ async def ingest_ws(ws: WebSocket) -> None:
     each to the transport-agnostic handlers above."""
     state: StateStore = ws.app.state.store
     hub: Hub = ws.app.state.hub
+    site = ws.app.state.site
 
     if not await authorize_ingest(ws):
         return  # authorize_ingest closed the socket if it rejected
@@ -173,7 +178,7 @@ async def ingest_ws(ws: WebSocket) -> None:
                     handle_binary(state, hub, message["bytes"])
                 elif message.get("text") is not None:
                     n_text += 1
-                    handle_text(state, hub, message["text"])
+                    handle_text(state, hub, message["text"], site)
             except Exception as exc:
                 log.exception("ingest: message dropped: %s", exc)
 

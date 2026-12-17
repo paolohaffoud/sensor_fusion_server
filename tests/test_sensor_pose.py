@@ -7,8 +7,10 @@ import pytest
 
 from sensor_fusion_server.app import create_app
 from sensor_fusion_server.config import Settings
-from sensor_fusion_server.schemas import Mount, PoseMessage
-from sensor_fusion_server.sensor_pose import NotYet, ins_pose_at, read_site, riding_pose
+from sensor_fusion_server.schemas import Mount, PoseMessage, SensorInfo
+from sensor_fusion_server.sensor_pose import (NotYet, SiteEntry, ins_pose_at, pose_at,
+                                              read_site, riding_pose)
+from sensor_fusion_server.state import StateStore
 
 SIGMA = {"position_m": 1.5, "alt_m": 2.5, "heading_deg": 0.1,
          "pitch_deg": 0.02, "roll_deg": 0.02, "velocity_mps": 0.05}
@@ -172,3 +174,43 @@ def test_server_reads_the_site_file_at_start(tmp_path):
     assert create_app(Settings(site_file=path)).state.site["cam_a"].alt_m == 31.0
     with pytest.raises(ValueError, match="site file"):
         create_app(Settings(site_file=tmp_path / "missing.json"))        # a fault stops the start
+
+
+SITE = {"cam_a": SiteEntry(**ENTRY)}
+MAST = Mount(offset_m=(0.0, 0.0, -4.5))
+
+
+def heard():
+    """A store that has heard from an INS and from a radar that rides with it."""
+    store = StateStore()
+    store.register("ins_1", SensorInfo(sigma=SIGMA)).poses.extend([A, B])
+    store.register("radar_1", SensorInfo(pose_source="ins_1", mount=MAST))
+    return store
+
+
+def test_pose_of_any_sensor():
+    store = heard()
+    assert pose_at(store, SITE, "ins_1", 10.0625) == ins_pose_at([A, B], SIGMA, 10.0625)
+    assert pose_at(store, SITE, "radar_1", 10.0625) == riding_pose("radar_1", MAST, [A, B], SIGMA, 10.0625)
+    with pytest.raises(NotYet):
+        pose_at(store, SITE, "radar_1", 10.2)
+    cam = pose_at(store, SITE, "cam_a", 5.0)                 # never heard from: the site file is enough
+    assert (cam.ts, cam.origin, cam.lat_deg, cam.heading_deg, cam.pitch_deg) == (5.0, "site", 12.345, 140.0, None)
+    assert cam.velocity_ned_mps == (0.0, 0.0, 0.0)           # does not move
+    assert cam.sigma == {**ENTRY["sigma"], "velocity_mps": 0.0}
+
+
+def test_sensor_without_a_pose():
+    store = heard()
+    store.register("cam_b", SensorInfo(kind="ir_camera"))                    # no INS, no site entry
+    store.register("radar_2", SensorInfo(pose_source="ins_9", mount=MAST))   # its INS never heard from
+    for source_id in ("cam_b", "radar_2", "nobody"):
+        assert pose_at(store, SITE, source_id, 10.0625) is None
+
+
+def test_site_entry_of_a_sensor_on_an_ins_is_not_used():
+    site = {"radar_1": SiteEntry(**ENTRY)}
+    assert pose_at(heard(), site, "radar_1", 10.0625).origin == "ins"
+    store = StateStore()                                     # the same radar, its INS not heard from
+    store.register("radar_1", SensorInfo(pose_source="ins_1", mount=MAST))
+    assert pose_at(store, site, "radar_1", 10.0625) is None

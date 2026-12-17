@@ -11,6 +11,7 @@ import numpy as np
 from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError, model_validator
 
 from .schemas import Mount, PoseMessage, Sigma
+from .state import StateStore
 
 MAX_GAP_S = 0.2   # no pose across a longer hole in an INS's messages
 EARTH_A, EARTH_E2 = 6378137.0, 0.00669437999014   # WGS84: equatorial radius in m, eccentricity squared
@@ -185,3 +186,25 @@ def read_site(path: Path) -> Dict[str, SiteEntry]:
     except (OSError, ValueError) as exc:
         fault = str(exc)
     raise ValueError(f"site file {path}: {fault}")
+
+
+def pose_at(store: StateStore, site: Dict[str, SiteEntry], source_id: str,
+            t: float) -> Optional[SensorPose]:
+    """The pose of any sensor at time t; None if it has none (§2 to §4)."""
+    state = store.get(source_id)
+    info = state.info if state else None
+    if info and info.pose_source:   # rides with an INS: a site entry is not used
+        ins = store.get(info.pose_source)
+        if ins is None:   # that INS has not been heard from
+            return None
+        return riding_pose(source_id, info.mount, ins.poses,
+                           ins.info.sigma if ins.info else None, t)
+    if source_id in site:   # does not move: the entry, and a velocity of zero known exactly
+        entry = site[source_id]
+        return SensorPose(source_id=source_id, ts=t, origin="site",
+                          velocity_ned_mps=(0.0, 0.0, 0.0),
+                          sigma={**entry.sigma, "velocity_mps": 0.0},
+                          **entry.model_dump(exclude={"sigma"}))
+    if state is None:   # never heard from
+        return None
+    return ins_pose_at(state.poses, info.sigma if info else None, t)   # an INS; else no messages, None
