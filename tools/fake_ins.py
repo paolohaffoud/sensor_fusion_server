@@ -19,10 +19,10 @@ HELLO = {"type": "hello", "processor": "fake_ins",
 def ticks(source_id, rate=50.0):
     """Yield, per tick, the messages to send: a pose, plus hello on the
     first tick."""
-    n = 0
+    t0, n = time.time(), 0
     while True:
-        head = {"ts": time.time(), "source_id": source_id}
-        t = n / rate
+        t = n / rate   # since the first tick: the motion and the ts both follow it
+        head = {"ts": t0 + t, "source_id": source_id}
         batch = [json.dumps({
             **head, "type": "pose", "lat_deg": LAT,
             "lon_deg": LON + SPEED * t / (111_320 * cos(radians(LAT))),   # metres east to degrees
