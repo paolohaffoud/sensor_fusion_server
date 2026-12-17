@@ -94,6 +94,10 @@ def handle_text(state: StateStore, hub: Hub, raw: str, site: Container[str] = ()
             log.warning("ingest: invalid pose dropped: %s", exc)
             return
         src = state.get_or_create(pose.source_id)
+        if not src.poses and pose.source_id in site:   # its first pose
+            log.warning("ingest: %r sends poses and has a site file entry: it is shown at "
+                        "the entry, the sensors riding with it follow its poses",
+                        pose.source_id)
         if src.poses and pose.ts <= src.poses[-1].ts:
             if pose.ts == src.poses[-1].ts:
                 return   # a repeat

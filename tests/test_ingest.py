@@ -124,3 +124,11 @@ def test_site_entry_of_a_sensor_on_an_ins_is_logged_as_not_used(caplog):
         assert "not used" not in caplog.text                 # no entry for the radar
         handle_text(store, Hub(store), json.dumps(RADAR_HELLO), {"radar_1": None})
     assert "'radar_1' names an INS: its site file entry is not used" in caplog.text
+
+
+def test_ins_with_a_site_entry_is_logged_at_its_first_pose(caplog):
+    store = StateStore()
+    with caplog.at_level(logging.WARNING):
+        for ts in (1.0, 1.02):
+            handle_text(store, Hub(store), json.dumps({**POSE, "ts": ts}), {"ins_1": None})
+    assert caplog.text.count("'ins_1' sends poses and has a site file entry") == 1

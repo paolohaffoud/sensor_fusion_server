@@ -127,6 +127,9 @@ the velocity:
 The pose at any time is the entry as written, with a velocity of zero, known
 exactly, and `origin` `site`. An entry is used unless the sensor's `hello`
 names an INS; the server then logs that it is not used.
+An INS should have no entry: it is shown at the entry while the sensors
+riding with it follow its `pose` messages. The server logs a warning at its
+first `pose`.
 
 Reading it:
 
