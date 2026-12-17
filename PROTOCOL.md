@@ -3,6 +3,7 @@
 ## 1. Overview
 
 This document defines the message format for the communications between the edge processing unit(s) (in charge of sending the sensor data) and the C2 server over a WebSocket.
+§9 lists what the server sends on to viewers.
 
 ## 2. Transport
 
@@ -554,3 +555,32 @@ Declared here so implementers do not use these names for other purposes:
 ### Negotiation
 
 There is currently no version negotiation handshake. Senders and receivers are assumed to be deployed against a known protocol version. The `version` field in `hello` (§5.1) reports the *edge software* version, not the protocol version; a future revision may add explicit protocol version reporting.
+
+---
+
+## 9. What viewers get (`/stream`)
+
+A viewer connects to `ws://<server-host>:<port>/stream` and sends nothing.
+Authentication is not enforced yet, as in §2.
+
+**Forwarded from the sensors**, exactly as received and from every source:
+`frame`, `detection`, `radar_plots` and `status`. Never forwarded: `hello`,
+`pose` and `alert`.
+
+**The server's own messages**, both text:
+
+- `last_seen`: `{"type": "last_seen", "source_id": "cam_a", "age_s": 3.2}`.
+  How long ago, in seconds on the server's clock, that source last sent a
+  message the server accepted. Sent once per source, when the viewer
+  connects.
+- `sensor_poses`: the pose of every sensor, once a second (`SENSOR_POSE.md`
+  §5).
+
+**On connecting**, a viewer first gets what the server holds for each source
+it has heard from, the most recently heard first: its latest `status`,
+`frame`, and `detection` or `radar_plots`, where there is one, then its
+`last_seen`.
+
+**A viewer that reads too slowly loses messages.** The server keeps 8
+waiting for each viewer (setting `C2_VIEWER_QUEUE_MAX`) and drops the oldest
+to make room. The messages sent on connecting are not among them.
