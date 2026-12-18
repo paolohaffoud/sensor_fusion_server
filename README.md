@@ -36,6 +36,7 @@ file makes the container restart until the file is put right;
 - `PROTOCOL.md` — wire format and messages
 - `ICD.md` — what a sensor must do to connect
 - `SENSOR_POSE.md` — the sensor pose: where each sensor is, and how the server works it out
+- `PLACING.md` — placing measurements in the world: design in progress, nothing built
 - `REBUILD_PLAN.md` — design and phase plan; `PHASE*_COMPLETE.md` — notes per phase
 - `BACKLOG.md` — open work
 
