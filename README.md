@@ -26,6 +26,11 @@ Settings (environment): `C2_HOST`, `C2_PORT`, `C2_VIEWER_QUEUE_MAX`, `C2_ALERTS_
 `C2_SITE_FILE` (the poses of the sensors that do not move; see
 `site.example.json` and `SENSOR_POSE.md` §4).
 
+In Docker, put the site file at `docker-data/site.json` and set
+`C2_SITE_FILE=/data/site.json`, in the shell or in `.env`. A fault in the
+file makes the container restart until the file is put right;
+`docker compose logs` shows the fault.
+
 ## Documents
 
 - `PROTOCOL.md` — wire format and messages

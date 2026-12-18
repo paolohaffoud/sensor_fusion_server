@@ -10,7 +10,12 @@ services:
       C2_PORT: "8080"
       C2_VIEWER_QUEUE_MAX: "8"
       C2_ALERTS_DIR: "/data/alerts"
+      # The site file. Not set: none. To use one, put it at
+      # ./docker-data/site.json and set C2_SITE_FILE=/data/site.json (its path
+      # inside the container), in the shell or in .env.
+      C2_SITE_FILE: "${C2_SITE_FILE:-}"
     volumes:
       # Persist alert data on the host so it survives container restarts.
+      # The site file is read from here too.
       - ./docker-data:/data
     restart: unless-stopped
