@@ -228,3 +228,60 @@ Assumed, not checked:
   the platform's bow plus a fixed angle differs when its mount is turned and
   the platform leans: by 1.75° for a mount yaw of 90° with 10° of pitch and
   of roll. With a mount yaw of 0 there is no difference.
+
+## 5. Placing a camera detection
+
+One box gives one line of sight, without `range_m`: a camera measures no
+distance. Its start is the camera's position at the message's `ts` (§3).
+`score`, `cls` and `track_id` are carried as sent.
+
+1. The box gives a point in the picture: its centre.
+2. The point gives a direction from the camera's own axis, with the field
+   of view. The tangent of the angle to the right is the tangent of half
+   `hfov_deg`, times how far right of the middle the point is, as a part of
+   half the width. Upwards the same, with `vfov_deg` and the height.
+3. `tilt_deg`, then `pan_deg`, turn that direction into the camera's
+   declared `frame`. It now has an azimuth and an elevation there, as a
+   radar plot has.
+4. From there it is placed as a radar plot of that `frame` (§4), with the
+   pose of the camera's base.
+
+- The field of view is the message's when it sends one, else the `hello`'s.
+- A message without `pan_deg` and `tilt_deg` is not placed: nothing of it.
+- Here too the angles are not added. In a picture of 1280 by 1024 with a
+  field of view of 44.0° by 35.2°, the box `[1100, 200, 24, 18]` has its
+  centre 472 pixels right of the middle and 303 above: 16.59° right and
+  10.63° up. With a pan of 31.5° and a tilt of 4.0° its direction is 48.34°
+  and 14.03°. Adding gives 48.09° and 14.63°: 0.6° too high, twelve times a
+  camera's `sigma` of 0.05°.
+
+The camera is taken as the simplest one. Assumed, not checked:
+
+| What is assumed | What it costs when it is not so |
+|---|---|
+| straight lines stay straight in the picture: no lens distortion | a wide lens bends the edges: 2 % at 22° from the middle is 0.44° |
+| the camera's axis goes through the middle of the picture | 10 pixels off is 0.36° in that picture, always the same way |
+| `frame_size` covers the whole field of view | a cropped picture places every box wrong |
+| the picture is upright in the declared `frame`: its rows lie in the frame's horizontal plane | a picture turned by 2° moves a box 20° from the middle by 0.7°, and one at the middle not at all |
+
+- A pan and tilt head keeps the picture upright on its base: `sensor` is
+  the right `frame` for it, also on a platform that rolls.
+- A camera that steadies its axis and not its picture cannot say so: the
+  protocol has no value for the picture's turn.
+
+### Where a camera looked and saw nothing
+
+A message without boxes gives no line of sight, and placing gives nothing
+for it.
+
+- Nothing is lost for later: the camera's axis and field of view can be
+  placed the same way, from the same values, when fusion needs them.
+- A radar cannot do the same: its coverage is not declared.
+
+Not chosen:
+
+- So many degrees for each pixel. Simpler, but wrong by up to 0.43° across
+  a field of view of 44°; 0.04° across 20°.
+- A value in the protocol for the picture's turn. No camera needs it yet.
+- Giving out what each camera covered at each message. Fusion is not
+  designed, and nothing uses it yet.
