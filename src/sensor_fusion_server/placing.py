@@ -27,3 +27,15 @@ def world_direction(frame: str, azimuth_deg: float, elevation_deg: Optional[floa
     elevation = degrees(atan2(-down, hypot(north, east)))
     # % 360 twice: a hair west of North gives 360.0 the first time
     return degrees(atan2(east, north)) % 360 % 360, None if elevation_deg is None else elevation
+
+
+def radial_speed(measured_mps: float, azimuth_deg: float, elevation_deg: Optional[float],
+                 pose: SensorPose) -> Optional[float]:
+    """The target's own speed along a line of the world, from the one its sensor
+    measured: the sensor's speed along the line is added; None if the pose has
+    no velocity (§4). Without an elevation the line is taken as horizontal."""
+    if pose.velocity_ned_mps is None:
+        return None
+    az, el = radians(azimuth_deg), radians(elevation_deg or 0.0)
+    north, east, down = pose.velocity_ned_mps
+    return measured_mps + cos(el) * (north * cos(az) + east * sin(az)) - down * sin(el)

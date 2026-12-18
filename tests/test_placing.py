@@ -2,12 +2,13 @@ from math import atan, cos, degrees, radians, sqrt, tan
 
 import pytest
 
-from sensor_fusion_server.placing import world_direction
+from sensor_fusion_server.placing import radial_speed, world_direction
 from sensor_fusion_server.sensor_pose import SensorPose
 
 # the radar of PLACING.md §4
 POSE = SensorPose(source_id="radar_1", ts=10.0, origin="ins",
-                  heading_deg=87.35, pitch_deg=-1.20, roll_deg=4.85)
+                  heading_deg=87.35, pitch_deg=-1.20, roll_deg=4.85,
+                  velocity_ned_mps=(0.4, 6.1, 0.1))
 
 
 def test_a_direction_is_turned_as_its_frame_says():
@@ -48,3 +49,21 @@ def test_a_leaning_fan_is_placed_where_it_crosses_the_horizontal():
     assert world_direction("sensor", 45.0, seen, rolled) == pytest.approx((azimuth, 0.0))
     upside_down = rolled.model_copy(update={"roll_deg": 180.0})   # its right is to the left
     assert world_direction("sensor", 45.0, None, upside_down) == (pytest.approx(315.0), None)
+
+
+def test_radial_speed_has_the_sensors_own_motion_removed():
+    assert radial_speed(-62.0, 128.59, -2.30, POSE) == pytest.approx(-57.5, abs=0.05)
+    north = POSE.model_copy(update={"velocity_ned_mps": (15.0, 0.0, 0.0)})   # at 15 m/s
+    assert radial_speed(-15.0, 0.0, 0.0, north) == pytest.approx(0.0)        # a buoy ahead
+    assert radial_speed(15.0, 180.0, 0.0, north) == pytest.approx(0.0)       # a buoy astern
+    assert radial_speed(0.0, 90.0, 0.0, north) == pytest.approx(0.0)         # a buoy abeam
+    still = POSE.model_copy(update={"velocity_ned_mps": (0.0, 0.0, 0.0)})    # a site file sensor
+    assert radial_speed(-62.0, 128.59, -2.30, still) == -62.0
+
+
+def test_radial_speed_needs_a_velocity_and_takes_a_2d_line_as_horizontal():
+    no_velocity = POSE.model_copy(update={"velocity_ned_mps": None})
+    assert radial_speed(-62.0, 128.59, -2.30, no_velocity) is None
+    sinking = POSE.model_copy(update={"velocity_ned_mps": (0.0, 0.0, 5.0)})
+    assert radial_speed(-5.0, 0.0, -90.0, sinking) == pytest.approx(0.0)     # the sea bed below
+    assert radial_speed(-62.0, 128.59, None, sinking) == -62.0
