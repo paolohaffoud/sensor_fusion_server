@@ -363,3 +363,56 @@ Not chosen:
   effects, but gives values whose errors depend on each other, which one 1σ
   for each value cannot say.
 - A guessed size for the mount, the clock or the lens.
+
+## 7. What viewers get
+
+For each `radar_plots` message, and for each `detection` message with at
+least one box, the server sends viewers one message with its lines of
+sight, when the message has been placed or given up (§3):
+
+    {"type": "placed", "ts": 1796967001.25, "source_id": "radar_1",
+     "lines": [
+       {"ts": 1796967001.12,
+        "lat_deg": 12.345660, "lon_deg": -45.678890, "alt_m": 16.9,
+        "azimuth_deg": 128.59, "elevation_deg": -2.30, "range_m": 3250.0,
+        "radial_speed_mps": -57.5, "snr_db": 17.5,
+        "sigma": {"position_m": 1.5, "alt_m": 2.5, "azimuth_deg": 0.91,
+                  "elevation_deg": 1.5, "range_m": 5.0,
+                  "radial_speed_mps": 0.3}}],
+     "not_placed": {"pose": 2}}
+
+- `ts` and `source_id` of the message are those of the sensor's message.
+  Each line is a placed measurement of §1.
+- `lines` may be empty: the radar looked and saw nothing, or nothing could
+  be placed.
+- `not_placed` counts the plots or boxes that gave no line, by reason. It
+  is left out when there is none.
+
+| Reason | Meaning | Where to look |
+|---|---|---|
+| `sensor` | the sensor did not declare or send what placing needs: a `hello`, its `frame`, a `sigma`, the field of view, pan and tilt | the sensor |
+| `pose` | no pose at that time, or one without a value the `frame` needs | the INS or the site file |
+| `late` | the INS did not pass that time within 0.5 s | the INS's link, the two clocks |
+
+- A radar's `radar_plots` is no longer forwarded: `placed` takes its place,
+  one message for one. A viewer's queue of 8 carries no more than before.
+- A camera's `frame` and `detection` are forwarded as before: the boxes
+  belong on the picture. `placed` comes besides them, for a map; a viewer
+  pairs the two by `source_id` and `ts`.
+- A `detection` without boxes gives no `placed` message: most pictures have
+  no box, and the queue is short.
+- A viewer that connects gets each radar's latest `placed` message where it
+  got its latest `radar_plots`.
+- The server logs a sensor's reason when it starts and when it ends, not at
+  each message.
+- A viewer still does not place anything itself (`SENSOR_POSE.md` §5).
+
+Not chosen:
+
+- Forwarding the raw `radar_plots` as well. Twice the messages, and a
+  viewer that places them itself gives a second answer.
+- One message for each line. A scan of 100 plots would push everything else
+  out of a queue of 8.
+- A message of its own for what was not placed, or a count once a second.
+  The server would have to keep a tally; the count in `placed` says the
+  same, and a fault that lasts is said again by the next message.
