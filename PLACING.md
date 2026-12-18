@@ -142,3 +142,89 @@ Assumed, not checked: a sensor's `ts` and its INS's are on one clock (§6).
 A sensor more than 0.5 s ahead of its INS is never placed; one far behind
 is not placed either. In between it is placed with the pose of another
 moment, and nothing shows it.
+
+## 4. Placing a radar plot
+
+One plot gives one line of sight. Its start is the radar's position at the
+plot's time (§3). `range_m` and `snr_db` are carried as sent. What is done
+to the direction depends on the radar's `frame`:
+
+| `frame` | `azimuth_deg` | `elevation_deg` | Needs, besides the position |
+|---|---|---|---|
+| `north` | as sent | as sent | nothing |
+| `level` | plus the radar's heading | as sent | heading |
+| `sensor` | turned | turned | heading, pitch and roll |
+
+- A plot whose needs are not met is not placed: an INS that is still
+  aligning gives no heading.
+- The heading, pitch and roll are the radar's own, not its INS's
+  (`SENSOR_POSE.md` §3).
+- `azimuth_deg` is given from 0° up to 360°.
+
+Turning a plot of frame `sensor`:
+
+1. Its azimuth and elevation give a direction along the radar's own axes:
+   forward, right, down.
+2. That direction is turned by the radar's roll, then its pitch, then its
+   heading. It is now along north, east, down.
+3. `azimuth_deg` and `elevation_deg` are read back from it.
+
+The angles are not added. With a heading of 87.35°, a pitch of −1.20° and a
+roll of 4.85°, a plot at azimuth 41.2° and elevation 1.8° is placed at
+128.59° and −2.30°. Adding gives 128.55° and 1.80°: 4.1° too high, which is
+232 m at 3250 m.
+
+### A plot without elevation
+
+A 2D radar knows that the target is somewhere in an upright fan: at which
+azimuth, not how high.
+
+- `north` and `level`: the fan is upright in the world. The azimuth is
+  placed as above, and there is no `elevation_deg`.
+- `sensor`: the fan leans with the platform, and a leaning fan has no single
+  azimuth in the world: it depends on how high the target is. The plot is
+  placed at the azimuth where the fan crosses the horizontal. There is still
+  no `elevation_deg`.
+
+That is exact for a target level with the radar. For one above, it is wrong
+by up to:
+
+| Target | Its elevation | Lean of 5° | Lean of 10° |
+|---|---|---|---|
+| 100 m up at 10 km | 0.6° | 0.05° | 0.10° |
+| 300 m up at 3 km | 5.7° | 0.5° | 1.0° |
+| 500 m up at 2 km | 14.5° | 1.3° | 2.6° |
+
+This is the one place where placing assumes something about the target.
+The error is not in the plot's `sigma`; §6 takes it up.
+
+### Radial speed
+
+A radar measures how fast the range changes, so its own motion is in the
+value: from a platform moving at 15 m/s, a buoy ahead closes at 15 m/s.
+
+- The placed `radial_speed_mps` is the measured one plus the radar's own
+  speed along the line, from the pose's `velocity_ned_mps`. In the example
+  above, with a velocity of 0.4, 6.1, 0.1 m/s, that is +4.5 m/s: −62.0 m/s
+  becomes −57.5 m/s.
+- No velocity in the pose: no `radial_speed_mps`; the rest is placed. A
+  radar that does not move has a velocity of zero: the value is as sent.
+- Without elevation the line is taken as horizontal. At 15 m/s that is
+  wrong by 0.06 m/s for a target 5° up and by 0.5 m/s for one 15° up.
+
+Not chosen:
+
+- Not placing a 2D plot of frame `sensor`. Nothing would be assumed, but a
+  2D radar on a ship would give fusion nothing, and for a low, far target
+  the assumption costs 0.1°.
+- Taking such a plot to lie in the radar's own plane. With a lean of 10° it
+  is wrong by up to 0.9° for a target on the horizon, the one that matters.
+
+Assumed, not checked:
+
+- A radar of frame `north` or `level` has removed roll and pitch correctly.
+  The server cannot check it.
+- A radar of frame `level` counts from its own heading. One that counts from
+  the platform's bow plus a fixed angle differs when its mount is turned and
+  the platform leans: by 1.75° for a mount yaw of 90° with 10° of pitch and
+  of roll. With a mount yaw of 0 there is no difference.
