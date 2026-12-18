@@ -1,3 +1,5 @@
+from math import atan, cos, degrees, radians, sqrt, tan
+
 import pytest
 
 from sensor_fusion_server.placing import world_direction
@@ -27,3 +29,22 @@ def test_a_pose_without_what_the_frame_needs_gives_no_direction():
     assert world_direction("sensor", 41.2, 1.8, aligning) is None
     assert world_direction("sensor", 41.2, 1.8, POSE.model_copy(update={"roll_deg": None})) is None
     assert world_direction("level", 41.2, 1.8, POSE.model_copy(update={"roll_deg": None}))
+
+
+def test_a_plot_without_elevation_is_placed_without_one():
+    assert world_direction("north", 41.2, None, POSE) == (pytest.approx(41.2), None)
+    assert world_direction("level", 41.2, None, POSE) == (pytest.approx(128.55), None)
+    upright = POSE.model_copy(update={"pitch_deg": 0.0, "roll_deg": 0.0})
+    assert world_direction("sensor", 41.2, None, upright) == (pytest.approx(128.55), None)
+
+
+def test_a_leaning_fan_is_placed_where_it_crosses_the_horizontal():
+    rolled = POSE.model_copy(update={"heading_deg": 0.0, "pitch_deg": 0.0, "roll_deg": 10.0})
+    azimuth, elevation = world_direction("sensor", 45.0, None, rolled)
+    assert elevation is None
+    assert azimuth == pytest.approx(degrees(atan(1 / cos(radians(10)))))   # 45.44, by hand
+    # a target on the horizon in that fan, sent with its elevation, is placed the same
+    seen = degrees(atan(tan(radians(10)) / sqrt(2)))                       # 7.11
+    assert world_direction("sensor", 45.0, seen, rolled) == pytest.approx((azimuth, 0.0))
+    upside_down = rolled.model_copy(update={"roll_deg": 180.0})   # its right is to the left
+    assert world_direction("sensor", 45.0, None, upside_down) == (pytest.approx(315.0), None)
