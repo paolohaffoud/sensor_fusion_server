@@ -1,7 +1,8 @@
 """Placing measurements in the world (PLACING.md)."""
 from math import atan, atan2, cos, degrees, hypot, radians, sin, tan
-from typing import Dict, Optional, Sequence, Tuple
+from typing import Dict, Optional, Sequence, Tuple, Union
 
+from .schemas import Detection, DetectionMessage, Plot, SensorInfo
 from .sensor_pose import SensorPose, _rotation
 
 BOX_SIGMA = 12 ** -0.5   # 0.29 of the angle a box covers: the target is anywhere in it, equally
@@ -82,3 +83,60 @@ def line_sigma(frame: str, own: Dict[str, float], pose: SensorPose) -> Dict[str,
             # of the pose's sigmas named, the largest
             sigma[name] = hypot(own[name], max((pose.sigma[key] for key in keys), default=0.0))
     return sigma
+
+
+def _line(frame: str, sent: dict, own: Dict[str, float], pose: Optional[SensorPose],
+          **carried) -> Union[dict, str]:
+    """A line of sight (§1), or why there is none: "sensor" or "pose" (§7).
+    sent is what was measured, in that frame, under the line's value names; own
+    is its sigma; carried goes into the line as it is."""
+    # a value sent without a sigma is taken as not sent
+    sent = {name: sent.get(name) if name in own else None
+            for name in ("azimuth_deg", "elevation_deg", "range_m", "radial_speed_mps")}
+    if sent["azimuth_deg"] is None:
+        return "sensor"
+    if pose is None or None in (pose.lat_deg, pose.alt_m):   # no place to start from
+        return "pose"
+    direction = world_direction(frame, sent["azimuth_deg"], sent["elevation_deg"], pose)
+    if direction is None:
+        return "pose"
+    azimuth, elevation = direction
+    speed = sent["radial_speed_mps"]
+    if speed is not None:
+        speed = radial_speed(speed, azimuth, elevation, pose)
+    values = {"azimuth_deg": azimuth, "elevation_deg": elevation, "range_m": sent["range_m"],
+              "radial_speed_mps": speed}
+    sigma = line_sigma(frame, {n: own[n] for n, v in values.items() if v is not None}, pose)
+    line = {"ts": pose.ts, "lat_deg": pose.lat_deg, "lon_deg": pose.lon_deg, "alt_m": pose.alt_m,
+            **{n: v for n, v in values.items() if n in sigma}, **carried, "sigma": sigma}
+    return {name: v for name, v in line.items() if v is not None}
+
+
+def place_plot(plot: Plot, info: Optional[SensorInfo],
+               pose: Optional[SensorPose]) -> Union[dict, str]:
+    """The line of sight of a radar's plot, or why it has none (§4). info is the
+    radar's declaration, pose its pose at the plot's time."""
+    if info is None or info.frame is None:
+        return "sensor"
+    sent = plot.model_dump(include={"azimuth_deg", "elevation_deg", "range_m", "radial_speed_mps"})
+    own = {**(info.sigma or {}), **(plot.sigma or {})}   # the plot's sigma overrides the hello's
+    return _line(info.frame, sent, own, pose, snr_db=plot.snr_db)
+
+
+def place_box(box: Detection, msg: DetectionMessage, info: Optional[SensorInfo],
+              pose: Optional[SensorPose]) -> Union[dict, str]:
+    """The line of sight of one box of a camera's message, or why it has none (§5)."""
+    if info is None or info.frame is None or None in (msg.pan_deg, msg.tilt_deg):
+        return "sensor"
+    fov = [declared if sent is None else sent   # the message's field of view, else the hello's
+           for sent, declared in ((msg.hfov_deg, info.hfov_deg), (msg.vfov_deg, info.vfov_deg))]
+    own = {**(info.sigma or {}), **(msg.sigma or {})}
+    if not (all(v and v > 0 for v in (*fov, *msg.frame_size))
+            and {"pan_deg", "tilt_deg"} <= own.keys()):
+        return "sensor"
+    azimuth, elevation = box_direction(box.bbox, msg.frame_size, *fov, msg.pan_deg, msg.tilt_deg)
+    across, up = box_sigma(box.bbox, msg.frame_size, *fov)
+    own = {"azimuth_deg": hypot(own["pan_deg"], across),   # pan or tilt, and the box's size
+           "elevation_deg": hypot(own["tilt_deg"], up)}
+    return _line(info.frame, {"azimuth_deg": azimuth, "elevation_deg": elevation}, own, pose,
+                 score=box.score, cls=box.cls, track_id=box.track_id)
