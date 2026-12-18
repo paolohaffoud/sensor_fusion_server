@@ -94,3 +94,51 @@ Assumed, not checked:
   sea; fusion will, to say how high a target flies.
 - An INS levels itself on gravity, not on the ellipsoid. The two differ by
   less than 0.01° in most places.
+
+## 3. When a measurement is placed
+
+A measurement is placed with the sensor's pose at the measurement's own
+time, not at the time its message arrived: a radar plot's `ts`, or its
+message's `ts` when it has none; a `detection`'s `ts`.
+
+The server asks for that pose when the message arrives (`SENSOR_POSE.md`
+§2 to §4):
+
+| Answer | What the server does |
+|---|---|
+| a pose | places the measurement at once |
+| not yet | keeps the message and waits |
+| none | does not place it |
+
+- "Not yet" is the answer for a sensor that rides with an INS, until a
+  `pose` message with a later `ts` has arrived: nothing is extrapolated. At
+  50 to 100 `pose` messages a second that is 10 to 20 ms at most, and no
+  wait when the measurement took longer than that to reach the server.
+- A sensor of the site file has a pose at any time: it never waits.
+- A message waits as a whole, for the latest time in it. Each plot or box
+  is then placed, or not, on its own.
+- A message waits 0.5 s at most, counted on the server's clock from its
+  arrival. After that nothing of it is placed. Without this an INS that has
+  stopped would keep it waiting for ever.
+- "None" is final: a later `pose` message does not change it.
+- Placed measurements do not come out in the order of their `ts`: one
+  sensor waits, another does not. Fusion takes each at its `ts`.
+- §7 says how a measurement that was not placed is reported.
+
+0.5 s is a starting value. It is 25 times the longest wait expected, and
+leaves room for a link that holds the INS's messages back and then delivers
+them together. Longer makes fusion's input late: a target at 300 m/s covers
+150 m in 0.5 s.
+
+Not chosen:
+
+- Taking the newest pose without waiting. On the platform of
+  `SENSOR_POSE.md` §2, a pose 20 ms old is already 0.25° wrong.
+- Extending the last two `pose` messages forward. Over 20 ms it would be
+  accurate, but it saves those 20 ms and no more, and it needs a rule of its
+  own for how far is too far.
+
+Assumed, not checked: a sensor's `ts` and its INS's are on one clock (§6).
+A sensor more than 0.5 s ahead of its INS is never placed; one far behind
+is not placed either. In between it is placed with the pose of another
+moment, and nothing shows it.
