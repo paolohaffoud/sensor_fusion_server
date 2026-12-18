@@ -2,7 +2,7 @@ from math import atan, cos, degrees, radians, sqrt, tan
 
 import pytest
 
-from sensor_fusion_server.placing import radial_speed, world_direction
+from sensor_fusion_server.placing import box_direction, radial_speed, world_direction
 from sensor_fusion_server.sensor_pose import SensorPose
 
 # the radar of PLACING.md §4
@@ -67,3 +67,23 @@ def test_radial_speed_needs_a_velocity_and_takes_a_2d_line_as_horizontal():
     sinking = POSE.model_copy(update={"velocity_ned_mps": (0.0, 0.0, 5.0)})
     assert radial_speed(-5.0, 0.0, -90.0, sinking) == pytest.approx(0.0)     # the sea bed below
     assert radial_speed(-62.0, 128.59, None, sinking) == -62.0
+
+
+# the camera of PLACING.md §5: its picture, its field of view
+SIZE, FOV = (1280, 1024), (44.0, 35.2)
+
+
+def test_a_box_gives_a_direction_from_the_cameras_axis():
+    def ahead(bbox):   # the camera looks along the forward axis of its frame
+        return box_direction(bbox, SIZE, *FOV, 0.0, 0.0)
+    assert ahead([628, 503, 24, 18]) == pytest.approx((0.0, 0.0))                # in the middle
+    assert ahead([1100, 503, 24, 18]) == pytest.approx((16.59, 0.0), abs=0.005)  # 472 pixels right
+    assert ahead([628, 200, 24, 18]) == pytest.approx((0.0, 10.63), abs=0.005)   # 303 pixels above
+    assert ahead([1268, 503, 24, 18]) == pytest.approx((22.0, 0.0))              # on the right edge
+    assert ahead([628, 1015, 24, 18]) == pytest.approx((0.0, -17.6))             # on the lower edge
+
+
+def test_tilt_then_pan_turn_a_box_into_the_cameras_frame():
+    assert box_direction([628, 503, 24, 18], SIZE, *FOV, 31.5, 4.0) == pytest.approx((31.5, 4.0))
+    turned = box_direction([1100, 200, 24, 18], SIZE, *FOV, 31.5, 4.0)
+    assert turned == pytest.approx((48.34, 14.03), abs=0.005)   # adding gives 48.09 and 14.63

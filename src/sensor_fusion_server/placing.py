@@ -1,6 +1,6 @@
 """Placing measurements in the world (PLACING.md)."""
-from math import atan, atan2, cos, degrees, hypot, radians, sin
-from typing import Optional, Tuple
+from math import atan, atan2, cos, degrees, hypot, radians, sin, tan
+from typing import Optional, Sequence, Tuple
 
 from .sensor_pose import SensorPose, _rotation
 
@@ -39,3 +39,16 @@ def radial_speed(measured_mps: float, azimuth_deg: float, elevation_deg: Optiona
     az, el = radians(azimuth_deg), radians(elevation_deg or 0.0)
     north, east, down = pose.velocity_ned_mps
     return measured_mps + cos(el) * (north * cos(az) + east * sin(az)) - down * sin(el)
+
+
+def box_direction(bbox: Sequence[float], frame_size: Sequence[int], hfov_deg: float,
+                  vfov_deg: float, pan_deg: float, tilt_deg: float) -> Tuple[float, float]:
+    """The direction of a box's centre in its camera's frame, as azimuth and
+    elevation there (§5)."""
+    left, top, w, h = bbox
+    width, height = frame_size
+    # tangents of the angles from the camera's axis: to the right, and upwards
+    right = tan(radians(hfov_deg / 2)) * ((2 * left + w) / width - 1)
+    up = tan(radians(vfov_deg / 2)) * (1 - (2 * top + h) / height)
+    x, y, z = _rotation(pan_deg, tilt_deg, 0.0) @ [1.0, right, -up]   # tilted, then panned
+    return degrees(atan2(y, x)), degrees(atan2(-z, hypot(x, y)))
