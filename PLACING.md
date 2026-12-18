@@ -285,3 +285,81 @@ Not chosen:
 - A value in the protocol for the picture's turn. No camera needs it yet.
 - Giving out what each camera covered at each message. Fusion is not
   designed, and nothing uses it yet.
+
+## 6. Uncertainty
+
+Each value of a placed measurement has its 1σ under the same name in
+`sigma`; the place has `position_m` and `alt_m`, as in a sensor pose. Each
+is made of the parts below, combined as a root sum of squares:
+
+| `sigma` | From the measurement | From the pose |
+|---|---|---|
+| `position_m`, `alt_m` | | the pose's |
+| `azimuth_deg` | a plot's `azimuth_deg`; a camera's `pan_deg` and the box's width | `heading_deg`, for `level` and `sensor` |
+| `elevation_deg` | a plot's `elevation_deg`; a camera's `tilt_deg` and the box's height | the larger of `pitch_deg` and `roll_deg`, for `sensor` |
+| `range_m` | the plot's | |
+| `radial_speed_mps` | the plot's | `velocity_mps` |
+
+- The measurement's part is the plot's or the message's own `sigma` where
+  it sends one, else the `hello`'s.
+- A value sent without a `sigma` is taken as not sent. A plot without one
+  for its elevation is placed as a plot without elevation (§4); without one
+  for its azimuth it is not placed. A camera needs both of its own.
+- The box: the target is taken to be anywhere in it, equally. Its 1σ is the
+  angle the box's width covers, divided by √12, which is 0.29 of it; the
+  same for its height.
+- The place keeps its own `sigma` and is not turned into an angle: 1.5 m is
+  0.03° at 3 km and 0.86° at 100 m, and only fusion knows the distance.
+
+With the example values of `PROTOCOL.md`:
+
+| Value | Measurement | Pose | Placed |
+|---|---|---|---|
+| radar azimuth | 0.5° | 0.1° | 0.51° |
+| radar elevation | 1.5° | 0.02° | 1.50° |
+| radar radial speed | 0.3 m/s | 0.05 m/s | 0.30 m/s |
+| camera azimuth, box 24 pixels wide | 0.05° and 0.25° | 0.1° | 0.27° |
+| the same, heading from a site file | 0.05° and 0.25° | 0.5° | 0.56° |
+
+The pose adds next to nothing to a radar. A camera's own 0.05° is the
+smallest part of its line.
+
+`sigma` is of one measurement taken alone. The pose's part is shared by all
+measurements of a sensor at that time: averaging 100 plots brings a radar's
+0.5° down to 0.05°, and leaves the heading's 0.1°. Fusion must not count
+that part as new each time; it can find it again from the sensor pose at
+`ts`.
+
+The 0.29 of a box is a starting value, and on the large side on purpose:
+too large loses precision, too small makes fusion reject a true match.
+
+### What `sigma` does not cover
+
+Nothing is added for the errors below: no size is declared for them, and a
+guess is not a measurement. Until one is, the remedy is a larger `sigma` in
+the sensor's `hello`.
+
+| Error | Size | Where |
+|---|---|---|
+| `mount` not as declared | 0.3° of yaw is 0.3° in every azimuth, always the same way | `SENSOR_POSE.md` §3 |
+| a sensor's clock against its INS's | 50 ms is 0.6° on a platform rolling at 12°/s | §3 |
+| the leaning fan of a 2D radar | up to 2.6° for a high, close target | §4 |
+| the lens, the axis, a turned picture | some tenths of a degree at the picture's edge | §5 |
+| a box cut by the picture's edge | up to half the box | §5 |
+| the line bent by the air | 0.03° at 30 km | §2 |
+
+Left out of the rules above, and small:
+
+- On a leaning platform a plot's elevation error moves its azimuth: 1.5°
+  moves it by 0.26° with a lean of 10°, so 0.51° should be 0.57°.
+- A box's width counts for more in azimuth when the line points up: 4 %
+  more at 15°, 15 % at 30°.
+- The line's own direction error is not in the radial speed: at 15 m/s and
+  0.5° it is 0.13 m/s.
+
+Not chosen:
+
+- Carrying every error through the turning exactly. It covers the leaning
+  effects, but gives values whose errors depend on each other, which one 1σ
+  for each value cannot say.
+- A guessed size for the mount, the clock or the lens.
